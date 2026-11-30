@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -58,6 +58,7 @@ const translations: Record<string, string> = {
   "transaction.addPaymentMethod": "Add payment method",
   "transaction.date": "Date",
   "transaction.installmentCount": "Number of installments",
+  "transaction.installmentRange": "Whole number from 1 to 120",
   "transaction.notes": "Notes",
   "transaction.notesPlaceholder": "Add a note",
   "transaction.saving": "Saving...",
@@ -398,43 +399,62 @@ describe("installment eligibility across payment method types", () => {
     expect(screen.queryByLabelText("Number of installments")).not.toBeInTheDocument();
   });
 
-  it("accepts a value above the old 24-installment ceiling, e.g. 36", () => {
+  it.each([
+    ["accepts a value above the old 24-installment ceiling", "36", "36"],
+    ["clamps a value above the 120-installment cap down to 120", "121", "120"],
+    ["clamps a larger value down to 120", "150", "120"],
+    ["clamps zero up to 1", "0", "1"],
+  ])("%s (%s -> %s)", (_name, typed, shown) => {
     render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
     fireEvent.click(screen.getByText("Credit Card"));
 
-    fireEvent.change(installmentInput(), { target: { value: "36" } });
-    expect(installmentInput().value).toBe("36");
+    fireEvent.change(installmentInput(), { target: { value: typed } });
+    expect(installmentInput().value).toBe(shown);
   });
 
-  it("clamps a value above the 120-installment cap down to 120", () => {
+  it("lets the user clear the field (placeholder 1) and replace it with a new count", () => {
     render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
     fireEvent.click(screen.getByText("Credit Card"));
-
-    fireEvent.change(installmentInput(), { target: { value: "121" } });
-    expect(installmentInput().value).toBe("120");
-  });
-
-  it("falls back to 1 for non-numeric or empty input instead of crashing or producing NaN", () => {
-    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
-    fireEvent.click(screen.getByText("Credit Card"));
-
-    fireEvent.change(installmentInput(), { target: { value: "abc" } });
-    expect(installmentInput().value).toBe("1");
 
     fireEvent.change(installmentInput(), { target: { value: "3" } });
     fireEvent.change(installmentInput(), { target: { value: "" } });
-    expect(installmentInput().value).toBe("1");
+    expect(installmentInput().value).toBe("");
+    expect(installmentInput().placeholder).toBe("1");
+
+    fireEvent.change(installmentInput(), { target: { value: "12" } });
+    expect(installmentInput().value).toBe("12");
   });
 
-  it("clamps a zero or negative value up to 1", () => {
+  it("rejects decimal, negative, exponent and non-numeric input, keeping the previous value", () => {
+    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
+    fireEvent.click(screen.getByText("Credit Card"));
+    fireEvent.change(installmentInput(), { target: { value: "6" } });
+
+    for (const value of ["2.5", "-5", "1e3", "abc"]) {
+      fireEvent.change(installmentInput(), { target: { value } });
+      expect(installmentInput().value).toBe("6");
+    }
+  });
+
+  it("describes the 1-120 range to assistive tech and caps the input width", () => {
     render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
     fireEvent.click(screen.getByText("Credit Card"));
 
-    fireEvent.change(installmentInput(), { target: { value: "0" } });
-    expect(installmentInput().value).toBe("1");
+    expect(installmentInput()).toHaveAccessibleDescription(/1 to 120/);
+    expect(installmentInput().maxLength).toBe(3);
+    expect(installmentInput().className).toContain("max-w-[9rem]");
+  });
 
-    fireEvent.change(installmentInput(), { target: { value: "-5" } });
-    expect(installmentInput().value).toBe("1");
+  it("submits 1 when the field is left empty", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<TransactionForm {...baseProps({ onSubmit, paymentMethods: paymentMethodsAllTypes })} />);
+    fireEvent.click(screen.getByText("Credit Card"));
+    fireEvent.change(installmentInput(), { target: { value: "3" } });
+    fireEvent.change(installmentInput(), { target: { value: "" } });
+    fillRequiredFields();
+    submit();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].installmentCount).toBe(1);
   });
 });
 

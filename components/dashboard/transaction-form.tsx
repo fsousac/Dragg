@@ -645,27 +645,42 @@ function TransactionInstallmentsField({
   canInstallment,
   t,
 }: TransactionInstallmentsFieldProps) {
+  // Local draft so the field can be emptied (placeholder 1) while the form
+  // keeps a valid count: an empty field submits as 1.
+  const [draft, setDraft] = useState(String(formData.installmentCount));
+  useEffect(() => {
+    setDraft((current) =>
+      clampInstallmentCount(current) === formData.installmentCount ? current : String(formData.installmentCount),
+    );
+  }, [formData.installmentCount]);
+
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = event.target.value;
+    // Reject (not rewrite) anything that isn't a whole number: "2.5", "-5", "1e3".
+    if (/\D/.test(digits)) return;
+    const count = clampInstallmentCount(digits);
+    setDraft(digits === "" ? "" : String(count));
+    setFormData({ ...formData, installmentCount: count });
+  };
+
   return (
     <div className="space-y-1.5">
       <CompactInput
         label={t("transaction.installmentCount")}
         id="installment"
-        type="number"
         inputMode="numeric"
-        min="1"
-        max={MAX_INSTALLMENT_COUNT.toString()}
-        value={canInstallment ? formData.installmentCount : 1}
+        pattern="[0-9]*"
+        maxLength={3}
+        placeholder="1"
+        value={canInstallment ? draft : "1"}
         disabled={!canInstallment}
-        onChange={(event) =>
-          setFormData({
-            ...formData,
-            installmentCount: clampInstallmentCount(event.target.value),
-          })
-        }
+        onChange={handleChange}
+        ariaDescribedBy="installment-hint"
+        inputClassName="max-w-[9rem]"
       />
-      {canInstallment ? null : (
-        <p className="text-xs text-muted-foreground">{t("transaction.installmentUnavailable")}</p>
-      )}
+      <p id="installment-hint" className="text-xs text-muted-foreground">
+        {t(canInstallment ? "transaction.installmentRange" : "transaction.installmentUnavailable")}
+      </p>
     </div>
   );
 }

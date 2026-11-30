@@ -18,6 +18,8 @@ interface CompactInputProps {
   readonly max?: string;
   readonly inputMode: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   readonly pattern?: string;
+  readonly maxLength?: number;
+  readonly ariaDescribedBy?: string;
   readonly inputClassName?: string;
   readonly disabled?: boolean;
 }
@@ -60,6 +62,8 @@ export function CompactInput({
   max,
   inputMode,
   pattern,
+  maxLength,
+  ariaDescribedBy,
   inputClassName,
   disabled,
 }: CompactInputProps) {
@@ -84,6 +88,8 @@ export function CompactInput({
           max={max}
           inputMode={inputMode}
           pattern={pattern}
+          maxLength={maxLength}
+          aria-describedby={ariaDescribedBy}
           disabled={disabled}
           className={getCompactInputClassName(icon, error, inputClassName)}
         />
