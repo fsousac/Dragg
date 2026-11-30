@@ -88,6 +88,7 @@ export function sumBudgetUsageByGroup(
     amount: number;
     group: TransactionGroup;
     notes?: string | null;
+    savingsFundedAmount?: number;
   }>,
 ) {
   return transactions.reduce(
@@ -99,7 +100,11 @@ export function sumBudgetUsageByGroup(
         return totals;
       }
 
-      totals[transaction.group] += Math.abs(transaction.amount);
+      // Part paid from saved funds did not come out of the month's income.
+      totals[transaction.group] += Math.max(
+        Math.abs(transaction.amount) - (transaction.savingsFundedAmount ?? 0),
+        0,
+      );
       return totals;
     },
     {
