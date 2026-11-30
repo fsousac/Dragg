@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ComponentProps,
+} from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -533,6 +539,26 @@ function NextInvoiceRowDetails({
   );
 }
 
+// Invoice date is its due date; Payments lists the invoice under that month.
+function AdvancePaymentLink({
+  transaction,
+  t,
+  ...buttonProps
+}: {
+  readonly transaction: Transaction;
+  readonly t: Translate;
+} & Pick<ComponentProps<typeof Button>, "size" | "variant" | "className">) {
+  return (
+    <Button asChild {...buttonProps}>
+      <Link
+        href={`/payments?month=${transaction.date.slice(0, 7)}&invoice=${encodeURIComponent(transaction.id)}`}
+      >
+        {t("screen.transactions.advancePayment")}
+      </Link>
+    </Button>
+  );
+}
+
 function NextInvoiceRow({
   transaction,
   t,
@@ -545,30 +571,41 @@ function NextInvoiceRow({
     : t(transaction.descriptionKey);
 
   return (
-    <button
-      type="button"
-      className="flex w-full items-center gap-3 px-4 py-3 text-left opacity-50 transition-colors hover:bg-accent/30 hover:opacity-80 lg:gap-4 lg:px-5"
-      onClick={() => onOpen(transaction)}
-    >
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-xl lg:size-11 lg:text-2xl">
-        {transaction.icon}
-      </div>
-      <NextInvoiceRowDetails
-        transaction={transaction}
-        transactionTitle={transactionTitle}
-        t={t}
-        formatDate={formatDate}
-      />
-      <div className="flex items-center gap-3">
-        <p className="text-xs font-medium tabular-nums text-foreground/80 lg:text-sm">
-          {transaction.amount > 0 ? "+" : ""}
-          {formatCurrency(Math.abs(transaction.amount))}
-        </p>
-        <Badge variant="secondary" className="shrink-0 text-[10px]">
-          {t("common.view")}
-        </Badge>
-      </div>
-    </button>
+    <div className="flex items-center pr-4 transition-colors hover:bg-accent/30 lg:pr-5">
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left opacity-50 transition-colors hover:opacity-80 lg:gap-4 lg:pl-5"
+        onClick={() => onOpen(transaction)}
+      >
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-xl lg:size-11 lg:text-2xl">
+          {transaction.icon}
+        </div>
+        <NextInvoiceRowDetails
+          transaction={transaction}
+          transactionTitle={transactionTitle}
+          t={t}
+          formatDate={formatDate}
+        />
+        <div className="flex items-center gap-3">
+          <p className="text-xs font-medium tabular-nums text-foreground/80 lg:text-sm">
+            {transaction.amount > 0 ? "+" : ""}
+            {formatCurrency(Math.abs(transaction.amount))}
+          </p>
+          <Badge variant="secondary" className="shrink-0 text-[10px]">
+            {t("common.view")}
+          </Badge>
+        </div>
+      </button>
+      {transaction.isCreditCardInvoice && (
+        <AdvancePaymentLink
+          transaction={transaction}
+          t={t}
+          size="sm"
+          variant="outline"
+          className="ml-3 shrink-0"
+        />
+      )}
+    </div>
   );
 }
 
@@ -1915,7 +1952,9 @@ function TransactionDetailsFooter({
           {t("common.cancel")}
         </Button>
       </div>
-      {selectedTransaction?.isCreditCardInvoice ? null : (
+      {selectedTransaction?.isCreditCardInvoice ? (
+        <AdvancePaymentLink transaction={selectedTransaction} t={t} />
+      ) : (
         <Button
           type="button"
           disabled={isPending || !formData?.description.trim()}

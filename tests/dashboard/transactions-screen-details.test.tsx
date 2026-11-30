@@ -834,6 +834,38 @@ describe("Transaction details dialog - invoice view", () => {
     });
   }
 
+  it("links the next invoice to its advance payment flow on Payments", () => {
+    renderScreen({
+      nextInvoiceTransactions: [buildInvoiceTransaction()],
+      showNextInvoice: true,
+    });
+
+    const link = screen.getByRole("link", {
+      name: "screen.transactions.advancePayment",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      `/payments?month=${today.slice(0, 7)}&invoice=tx-invoice`,
+    );
+  });
+
+  it("exposes the advance payment action inside the next invoice details", async () => {
+    const user = userEvent.setup();
+    renderScreen({
+      nextInvoiceTransactions: [buildInvoiceTransaction()],
+      showNextInvoice: true,
+    });
+
+    await user.click(screen.getByText("Invoice for data.paymentMethod.card"));
+    const link = within(screen.getByRole("dialog")).getByRole("link", {
+      name: "screen.transactions.advancePayment",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      `/payments?month=${today.slice(0, 7)}&invoice=tx-invoice`,
+    );
+  });
+
   it("opens the installment purchase from the invoice, then returns to the invoice on cancel", async () => {
     const user = userEvent.setup();
     renderScreen({

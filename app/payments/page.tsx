@@ -21,6 +21,7 @@ import {
 type PaymentsPageProps = {
   readonly searchParams?: Promise<{
     month?: string | string[];
+    invoice?: string | string[];
   }>;
 };
 
@@ -40,6 +41,9 @@ export default async function PaymentsPage({
   const selectedMonth = Array.isArray(resolvedSearchParams?.month)
     ? resolvedSearchParams.month[0]
     : resolvedSearchParams?.month;
+  const initialInvoiceId = Array.isArray(resolvedSearchParams?.invoice)
+    ? resolvedSearchParams.invoice[0]
+    : resolvedSearchParams?.invoice;
   const normalizedSelectedMonth = normalizeMonthValue(selectedMonth);
   const [
     paymentMethods,
@@ -62,6 +66,7 @@ export default async function PaymentsPage({
         createSubscriptionAction={createSubscriptionAction}
         deletePaymentMethodAction={deletePaymentMethodAction}
         deleteSubscriptionAction={deleteSubscriptionAction}
+        initialInvoiceId={initialInvoiceId}
         pauseSubscriptionAction={pauseSubscriptionAction}
         paymentMethods={paymentMethods}
         paymentsDueData={paymentsDueData}
