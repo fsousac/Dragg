@@ -72,6 +72,15 @@ describe("LandingContent", () => {
     expect(html).toContain("MIT License");
   });
 
+  it("links to the GitHub repository with an icon and safe attributes", () => {
+    const html = renderToStaticMarkup(<LandingContent />);
+    const link = html.match(/<a[^>]*href="https:\/\/github.com\/fsousac\/Dragg"[^>]*>/)?.[0];
+
+    expect(link).toContain('rel="noopener noreferrer"');
+    expect(link).toContain("focus-visible:ring-2");
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"[\s\S]*GitHub/);
+  });
+
   it("uses theme-aware tokens for the page shell instead of hardcoded colors", () => {
     const html = renderToStaticMarkup(<LandingContent />);
     const mainTag = html.match(/<main class="[^"]*"/)?.[0];
