@@ -389,6 +389,8 @@ export type PaymentInvoiceItem = {
   dueDate: string;
   id: string;
   invoice: CreditCardInvoiceDetails;
+  // Still accumulating purchases (today is inside the billing cycle).
+  isOpen: boolean;
   paidAmount: number;
   paymentMethodKey: string;
   purchaseCount: number;
@@ -416,6 +418,8 @@ export type PaymentsDueSummary = {
 
 export type PaymentsDueData = {
   bills: PaymentBillItem[];
+  // Open invoice + closed invoice awaiting payment, regardless of the month.
+  currentInvoices: PaymentInvoiceItem[];
   invoices: PaymentInvoiceItem[];
   subscriptions: SubscriptionOverviewItem[];
   summary: PaymentsDueSummary;
@@ -1378,6 +1382,37 @@ export async function listSubscriptionOverview(): Promise<
   return buildSubscriptionOverview(transactions, getTodayValue());
 }
 
+async function listCurrentInvoices(
+  today: string,
+  ctx: Awaited<ReturnType<typeof getUserContext>>,
+) {
+  const currentMonth = today.slice(0, 7);
+  // Invoices are keyed by due month; with due_day < closing_day the open
+  // invoice is due two months out, so look three months ahead.
+  // ponytail: one listTransactions per month, fetch a single range if load matters.
+  const months = [0, 1, 2].map((offset) =>
+    getMonthOffsetValue(currentMonth, offset),
+  );
+  const transactionsByMonth = await Promise.all(
+    months.map((month) =>
+      listTransactions({
+        includeCreditCardInvoices: true,
+        includeFuture: true,
+        month,
+        useFinancialMonth: false,
+        userContext: ctx,
+      }),
+    ),
+  );
+
+  // Fully paid invoices are never built (zero remaining balance), so every
+  // closed one here is still awaiting payment, overdue included.
+  return transactionsByMonth
+    .flatMap((transactions) => buildPaymentInvoices(transactions, today))
+    .filter((invoice) => invoice.isOpen || invoice.invoice.closingDate < today)
+    .sort((left, right) => left.dueDate.localeCompare(right.dueDate));
+}
+
 function buildPaymentInvoices(
   plannedTransactions: Transaction[],
   today: string,
@@ -1392,6 +1427,7 @@ function buildPaymentInvoices(
         dueDate: invoice.dueDate,
         id: transaction.id,
         invoice,
+        isOpen: invoice.startsAt <= today && today <= invoice.closingDate,
         paidAmount: invoice.paidAmount,
         paymentMethodKey: invoice.paymentMethodKey,
         purchaseCount: invoice.purchases.length,
@@ -1544,6 +1580,7 @@ export async function getPaymentsDueData(
   const today = getTodayValue();
 
   const invoices = buildPaymentInvoices(plannedTransactions, today);
+  const currentInvoices = await listCurrentInvoices(today, ctx);
   const groupedSubscriptions = groupSubscriptionTransactions(
     plannedTransactions,
     monthRange,
@@ -1561,6 +1598,7 @@ export async function getPaymentsDueData(
 
   return {
     bills,
+    currentInvoices,
     invoices,
     subscriptions: filteredSubscriptions,
     summary,

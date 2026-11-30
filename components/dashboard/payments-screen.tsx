@@ -1634,6 +1634,20 @@ function InvoiceRowInfo({
           {" · "}
           {formatInvoicePurchaseCount(invoice.purchaseCount)}
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("payments.invoicePeriod")}:{" "}
+          <span className="text-foreground">
+            {formatDate(invoice.invoice.startsAt, {
+              day: "numeric",
+              month: "short",
+            })}
+            {" - "}
+            {formatDate(invoice.invoice.closingDate, {
+              day: "numeric",
+              month: "short",
+            })}
+          </span>
+        </p>
       </div>
     </div>
   );
@@ -1663,6 +1677,11 @@ function InvoiceRow({
         formatInvoicePurchaseCount={formatInvoicePurchaseCount}
       />
       <div className="flex items-center gap-3">
+        <Badge variant="outline">
+          {invoice.isOpen
+            ? t("payments.invoiceOpen")
+            : t("payments.invoiceClosed")}
+        </Badge>
         {shouldShowDueBadge(invoice.dueDate) ? (
           <Badge
             variant="secondary"
@@ -2036,6 +2055,19 @@ function PaymentsDueOverviewSection({
   );
 }
 
+// Pinned open/awaiting-payment invoices first, then the month's unpinned ones
+// (same id = same invoice, so it is never listed twice).
+function withPinnedInvoices(
+  pinned: PaymentInvoiceItem[],
+  monthly: PaymentInvoiceItem[],
+) {
+  const pinnedIds = new Set(pinned.map((invoice) => invoice.id));
+  return [
+    ...pinned,
+    ...monthly.filter((invoice) => !pinnedIds.has(invoice.id)),
+  ];
+}
+
 function usePaymentsScreenBaseState({
   categories,
   transactionPaymentMethods,
@@ -2048,10 +2080,14 @@ function usePaymentsScreenBaseState({
   const { formatCurrency, formatDate, t } = useI18n();
   const {
     bills,
-    invoices,
+    currentInvoices,
     subscriptions: dueSubscriptions,
     summary,
   } = paymentsDueData;
+  const invoices = withPinnedInvoices(
+    currentInvoices,
+    paymentsDueData.invoices,
+  );
   const tab = useSubscriptionTabState();
   const [isPending, startTransition] = useTransition();
   const paymentMethodForms = usePaymentMethodFormsState();
