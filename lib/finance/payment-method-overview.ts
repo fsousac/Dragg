@@ -1,4 +1,5 @@
 import { type Transaction } from "@/lib/data";
+import { compareNewestFirst } from "@/lib/finance/transaction-order";
 import {
   extractInstallmentLabel,
   getCreditCardInvoiceCycle,
@@ -169,7 +170,7 @@ export function getPaymentMethodDetail(options: {
     .map((transaction) =>
       toPaymentMethodDetailTransaction(transaction, paymentMethod),
     )
-    .sort((left, right) => left.date.localeCompare(right.date));
+    .sort(compareNewestFirst);
   const rawTotalAmount = detailTransactions.reduce(
     (sum, transaction) => sum + transaction.amount,
     0,

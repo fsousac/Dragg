@@ -58,8 +58,8 @@ describe("payment method overview spending", () => {
 
     expect(detail.totalAmount).toBe(cardTotal);
     expect(detail.transactions.map((transaction) => transaction.id)).toEqual([
-      "purchase-1",
       "purchase-2",
+      "purchase-1",
     ]);
   });
 
