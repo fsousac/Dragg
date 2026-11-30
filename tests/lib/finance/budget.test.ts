@@ -120,6 +120,17 @@ describe("budget calculations", () => {
     });
   });
 
+  it("excludes the savings-funded part from budget usage without going negative", () => {
+    expect(
+      sumBudgetUsageByGroup([
+        { amount: -200, group: "needs", savingsFundedAmount: 200 },
+        { amount: -100, group: "needs", savingsFundedAmount: 40 },
+        { amount: -50, group: "wants", savingsFundedAmount: 80 },
+        { amount: -30, group: "wants" },
+      ]),
+    ).toEqual({ needs: 60, savings: 0, wants: 30 });
+  });
+
   it("actual monthly total — uses only realized transactions", () => {
     const today = new Date().toISOString().slice(0, 10);
     const pastDate = "2000-01-01";
