@@ -82,6 +82,7 @@ import {
   isInstallmentTransaction,
   type InstallmentDeleteScope,
 } from "@/lib/finance/installments";
+import { compareNewestFirst } from "@/lib/finance/transaction-order";
 import {
   type AdvanceInstallmentsInput,
   type TransactionFormCategory,
@@ -2560,11 +2561,10 @@ function compareTransactionsBySortOption(
   if (sortOption === "amount-asc")
     return Math.abs(left.amount) - Math.abs(right.amount);
 
-  const leftDate = new Date(left.date).getTime();
-  const rightDate = new Date(right.date).getTime();
-  return sortOption === "date-asc"
-    ? leftDate - rightDate
-    : rightDate - leftDate;
+  if (sortOption === "date-asc") {
+    return new Date(left.date).getTime() - new Date(right.date).getTime();
+  }
+  return compareNewestFirst(left, right);
 }
 
 function buildDateGroups(

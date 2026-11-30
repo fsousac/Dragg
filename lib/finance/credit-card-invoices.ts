@@ -4,6 +4,7 @@ import {
   type Transaction,
 } from "@/lib/data";
 import { getInstallmentLabel } from "@/lib/finance/installments";
+import { compareNewestFirst } from "@/lib/finance/transaction-order";
 
 type CreditCardInvoicePaymentMethod = {
   closingDay?: number | null;
@@ -157,7 +158,7 @@ function getInvoicePurchases(options: {
           : transaction.date >= cycle.startsAt &&
             transaction.date <= cycle.closingDate),
     )
-    .sort((left, right) => left.date.localeCompare(right.date));
+    .sort(compareNewestFirst);
 }
 
 export function getInvoicePaidAmount(
