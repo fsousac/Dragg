@@ -925,26 +925,25 @@ function TransactionFormView(props: TransactionFormProps & TransactionFormState)
         <TransactionAmountSection {...props} error={errors.amount} />
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-x-6 lg:gap-y-5 min-w-0">
-          {/* How it is paid: each field depends on the one above it. */}
           <div className="flex flex-col gap-5 min-w-0">
-            <TransactionPaymentMethodChips {...props} error={errors.paymentMethod} />
-            {formData.type === "expense" ? (
-              <>
-                <TransactionInstallmentsField {...props} />
-                <TransactionAdvancedOptions
-                  amount={formData.amount}
-                  installmentCount={formData.installmentCount}
-                  value={props.advanced}
-                  onChange={props.setAdvanced}
-                />
-              </>
-            ) : null}
+            <TransactionCategoryChips {...props} displayedCategoryOptions={displayedCategoryOptions} />
           </div>
 
           <div className="flex flex-col gap-5 min-w-0">
-            <TransactionCategoryChips {...props} displayedCategoryOptions={displayedCategoryOptions} />
             <TransactionDescriptionAndNotesFields formData={formData} setFormData={setFormData} errors={errors} t={t} />
-            <TransactionDateField {...props} error={errors.date} />
+            <TransactionPaymentMethodChips {...props} error={errors.paymentMethod} />
+            <div className="grid gap-5 lg:grid-cols-2 lg:gap-6 min-w-0">
+              <TransactionDateField {...props} error={errors.date} />
+              {formData.type === "expense" ? <TransactionInstallmentsField {...props} /> : null}
+            </div>
+            {formData.type === "expense" ? (
+              <TransactionAdvancedOptions
+                amount={formData.amount}
+                installmentCount={formData.installmentCount}
+                value={props.advanced}
+                onChange={props.setAdvanced}
+              />
+            ) : null}
           </div>
         </div>
 

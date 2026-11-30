@@ -177,6 +177,23 @@ describe("TransactionForm rendering", () => {
     expect(screen.getByText("Add category")).toBeInTheDocument();
     expect(screen.getByText("Add payment method")).toBeInTheDocument();
   });
+
+  it("keeps the original field order: category, description, payment method, date, installments", () => {
+    render(<TransactionForm {...baseProps()} />);
+
+    const ordered = [
+      screen.getByText("Category"),
+      screen.getByPlaceholderText("e.g. Groceries"),
+      screen.getByText("Payment method"),
+      screen.getByText("Date"),
+      screen.getByText("Number of installments"),
+    ];
+    ordered.slice(1).forEach((el, i) => {
+      expect(
+        ordered[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+  });
 });
 
 describe("TransactionForm type tabs", () => {
