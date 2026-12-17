@@ -21,6 +21,15 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 
+const { mockCreateInvoiceAdvance } = vi.hoisted(() => ({
+  mockCreateInvoiceAdvance: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/app/transactions/actions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/transactions/actions")>()),
+  createInvoiceAdvancePaymentAction: mockCreateInvoiceAdvance,
+}));
+
 const { mockPush, mockReplace, mockRefresh } = vi.hoisted(() => ({
   mockPush: vi.fn(),
   mockReplace: vi.fn(),
@@ -839,22 +848,32 @@ describe("Transaction details dialog - invoice view", () => {
     });
   }
 
-  it("links the next invoice to its advance payment flow on Payments", () => {
+  it("opens the next invoice from its advance payment button", async () => {
+    const user = userEvent.setup();
     renderScreen({
       nextInvoiceTransactions: [buildInvoiceTransaction()],
       showNextInvoice: true,
     });
 
-    const link = screen.getByRole("link", {
-      name: "screen.transactions.advancePayment",
-    });
-    expect(link).toHaveAttribute(
-      "href",
-      `/payments?month=${today.slice(0, 7)}&invoice=tx-invoice`,
+    expect(
+      screen.queryByRole("link", {
+        name: "screen.transactions.advancePayment",
+      }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", {
+        name: "screen.transactions.advancePayment",
+      }),
     );
+
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        "payments.invoiceAdvanceTitle",
+      ),
+    ).toBeInTheDocument();
   });
 
-  it("exposes the advance payment action inside the next invoice details", async () => {
+  it("submits an advance payment from the invoice details form", async () => {
     const user = userEvent.setup();
     renderScreen({
       nextInvoiceTransactions: [buildInvoiceTransaction()],
@@ -862,13 +881,40 @@ describe("Transaction details dialog - invoice view", () => {
     });
 
     await user.click(screen.getByText("Invoice for data.paymentMethod.card"));
-    const link = within(screen.getByRole("dialog")).getByRole("link", {
-      name: "screen.transactions.advancePayment",
-    });
-    expect(link).toHaveAttribute(
-      "href",
-      `/payments?month=${today.slice(0, 7)}&invoice=tx-invoice`,
+    const dialog = screen.getByRole("dialog");
+    await user.type(
+      within(dialog).getByLabelText("payments.details.amount"),
+      "5000",
     );
+    await user.click(
+      within(dialog).getByRole("button", {
+        name: "payments.invoiceAdvanceConfirm",
+      }),
+    );
+
+    expect(mockCreateInvoiceAdvance).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 50, invoiceId: "tx-invoice" }),
+    );
+  });
+
+  it("lists advance payments in the invoice as green credits", async () => {
+    const user = userEvent.setup();
+    const invoice = buildInvoiceTransaction();
+    invoice.invoice!.payments = [
+      {
+        amount: 40,
+        categoryKey: "transaction.creditCardInvoice",
+        date: today,
+        descriptionKey: "transaction.invoiceAdvancePayment",
+        id: "advance-1",
+      },
+    ];
+    renderScreen({ nextInvoiceTransactions: [invoice], showNextInvoice: true });
+
+    await user.click(screen.getByText("Invoice for data.paymentMethod.card"));
+    const credit = within(screen.getByRole("dialog")).getByText(/^\+/);
+    expect(credit).toHaveClass("text-income");
+    expect(credit.textContent).toContain("40");
   });
 
   it("opens the installment purchase from the invoice, then returns to the invoice on cancel", async () => {

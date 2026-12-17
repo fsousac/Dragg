@@ -16,6 +16,11 @@ import {
   type EditablePaymentMethod,
 } from "@/components/dashboard/payment-methods-tab";
 import { CurrencyInput } from "@/components/dashboard/form-inputs/currency-input";
+import {
+  InvoiceAdvancePaymentForm,
+  InvoicePaymentRows,
+  validateInvoiceAdvanceAmount,
+} from "@/components/dashboard/invoice-advance-payment";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { SubscriptionsTab } from "@/components/dashboard/subscriptions-tab";
 import {
@@ -1427,16 +1432,6 @@ function useDueStatusHelpers({
   };
 }
 
-function validateInvoiceAdvanceAmount(
-  amount: number,
-  invoiceAmount: number,
-  t: Translate,
-) {
-  if (amount <= 0) return t("payments.invoiceAdvanceAmountRequired");
-  if (amount > invoiceAmount) return t("payments.invoiceAdvanceAmountTooHigh");
-  return null;
-}
-
 type InvoiceHandlersArgs = {
   formsState: ReturnType<typeof useInvoiceFormState>;
   createInvoiceAdvancePaymentAction: PaymentsScreenProps["createInvoiceAdvancePaymentAction"];
@@ -1497,11 +1492,16 @@ function useInvoiceHandlers({
     today,
   });
 
-  const handleCreateInvoiceAdvancePayment = () => {
+  // fullAmount pays what is left, used to mark a closed invoice as paid.
+  const handleCreateInvoiceAdvancePayment = (fullAmount?: number) => {
     if (!selectedInvoice) return;
 
+    const form =
+      fullAmount == null
+        ? invoicePaymentForm
+        : { ...invoicePaymentForm, amount: fullAmount };
     const validationError = validateInvoiceAdvanceAmount(
-      invoicePaymentForm.amount,
+      form.amount,
       selectedInvoice.amount,
       t,
     );
@@ -1512,7 +1512,7 @@ function useInvoiceHandlers({
 
     const action = () =>
       createInvoiceAdvancePaymentAction({
-        ...invoicePaymentForm,
+        ...form,
         invoiceId: selectedInvoice.id,
       });
 
@@ -2662,132 +2662,11 @@ function InvoicePurchasesList({
             </p>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-type InvoiceAdvancePaymentFormProps = {
-  invoicePaymentForm: InvoiceFormState["invoicePaymentForm"];
-  setInvoicePaymentForm: InvoiceFormState["setInvoicePaymentForm"];
-  invoicePaymentMethodOptions: InvoiceFormState["invoicePaymentMethodOptions"];
-  transactionPaymentMethods: PaymentsScreenProps["transactionPaymentMethods"];
-  t: Translate;
-};
-
-function InvoiceAdvanceMethodField({
-  invoicePaymentForm,
-  setInvoicePaymentForm,
-  invoicePaymentMethodOptions,
-  transactionPaymentMethods,
-  t,
-}: InvoiceAdvancePaymentFormProps) {
-  const paymentMethodOptions = invoicePaymentMethodOptions.length
-    ? invoicePaymentMethodOptions
-    : transactionPaymentMethods;
-
-  return (
-    <div className="grid gap-2">
-      <Label>{t("payments.details.paymentMethod")}</Label>
-      <Select
-        value={invoicePaymentForm.paymentMethod}
-        onValueChange={(value) =>
-          setInvoicePaymentForm((current) => ({
-            ...current,
-            paymentMethod: value,
-          }))
-        }
-      >
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {paymentMethodOptions.map((paymentMethod) => (
-            <SelectItem key={paymentMethod.id} value={paymentMethod.id}>
-              {t(paymentMethod.label)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-function InvoiceAdvanceDateField({
-  invoicePaymentForm,
-  setInvoicePaymentForm,
-  t,
-}: Pick<
-  InvoiceAdvancePaymentFormProps,
-  "invoicePaymentForm" | "setInvoicePaymentForm" | "t"
->) {
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor="invoice-advance-date">
-        {t("payments.details.transactionDate")}
-      </Label>
-      <Input
-        id="invoice-advance-date"
-        type="date"
-        value={invoicePaymentForm.date}
-        onChange={(event) =>
-          setInvoicePaymentForm((current) => ({
-            ...current,
-            date: event.target.value,
-          }))
-        }
-        className="w-full max-w-full min-w-0 appearance-none overflow-hidden pr-3 text-left [&::-webkit-calendar-picker-indicator]:shrink-0 [&::-webkit-date-and-time-value]:min-w-0 [&::-webkit-date-and-time-value]:overflow-hidden [&::-webkit-date-and-time-value]:text-left"
-      />
-    </div>
-  );
-}
-
-function InvoiceAdvanceMethodAndDateFields(
-  props: InvoiceAdvancePaymentFormProps,
-) {
-  return (
-    <>
-      <InvoiceAdvanceMethodField {...props} />
-      <InvoiceAdvanceDateField {...props} />
-    </>
-  );
-}
-
-function InvoiceAdvancePaymentForm({
-  invoicePaymentForm,
-  setInvoicePaymentForm,
-  invoicePaymentMethodOptions,
-  transactionPaymentMethods,
-  t,
-}: InvoiceAdvancePaymentFormProps) {
-  return (
-    <div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-4">
-      <div>
-        <p className="text-sm font-medium">
-          {t("payments.invoiceAdvanceTitle")}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("payments.invoiceAdvanceDescription")}
-        </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <div className="grid gap-2">
-          <CurrencyInput
-            id="invoice-advance-amount"
-            label={t("payments.details.amount")}
-            value={invoicePaymentForm.amount}
-            onValueChange={(amount) =>
-              setInvoicePaymentForm((current) => ({ ...current, amount }))
-            }
-            labelClassName="normal-case tracking-normal text-foreground"
-          />
-        </div>
-        <InvoiceAdvanceMethodAndDateFields
-          invoicePaymentForm={invoicePaymentForm}
-          setInvoicePaymentForm={setInvoicePaymentForm}
-          invoicePaymentMethodOptions={invoicePaymentMethodOptions}
-          transactionPaymentMethods={transactionPaymentMethods}
+        <InvoicePaymentRows
+          payments={selectedInvoice.invoice.payments}
           t={t}
+          formatCurrency={formatCurrency}
+          formatDate={formatDate}
         />
       </div>
     </div>
@@ -2805,7 +2684,7 @@ type InvoiceDetailsDialogProps = {
   t: Translate;
   formatCurrency: (value: number) => string;
   formatDate: FormatDate;
-  onConfirmAdvance: () => void;
+  onConfirmAdvance: (fullAmount?: number) => void;
 };
 
 function InvoiceDetailsDialogBody({
@@ -2894,7 +2773,21 @@ function InvoiceDetailsDialog(props: InvoiceDetailsDialogProps) {
           >
             {t("common.cancel")}
           </Button>
-          <Button type="button" disabled={isPending} onClick={onConfirmAdvance}>
+          {selectedInvoice && !selectedInvoice.isOpen ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isPending}
+              onClick={() => onConfirmAdvance(selectedInvoice.amount)}
+            >
+              {t("payments.invoiceMarkPaid")}
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            disabled={isPending}
+            onClick={() => onConfirmAdvance()}
+          >
             {isPending
               ? t("payments.invoiceAdvanceSaving")
               : t("payments.invoiceAdvanceConfirm")}

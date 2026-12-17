@@ -607,12 +607,19 @@ function SplitSlider({
   value,
   onChange,
 }: Omit<Props, "labelClassName">) {
-  const { t, formatCurrency } = useI18n();
+  const { t } = useI18n();
   const installment = getReferenceInstallment(amount, installmentCount, value);
   const maxCents = Math.round(installment * 100);
   const savingsPart = toCents(installment * value.savingsShare);
   const suffix =
     installmentCount > 1 ? ` ${t("transaction.advanced.perInstallment")}` : "";
+  // Typing one side derives the other: the share is clamped to the installment.
+  const setSavingsPart = (part: number) =>
+    onChange({
+      ...value,
+      savingsShare:
+        installment > 0 ? Math.min(Math.max(part / installment, 0), 1) : 0,
+    });
 
   return (
     <div>
@@ -634,25 +641,19 @@ function SplitSlider({
           })
         }
       />
-      <div className="mt-2 flex justify-between gap-3 text-xs">
-        <div>
-          <p className="text-muted-foreground">
-            {t("transaction.advanced.fundingBalance")}
-          </p>
-          <p className="font-semibold tabular-nums">
-            {formatCurrency(toCents(installment - savingsPart))}
-            {suffix}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-muted-foreground">
-            {t("transaction.advanced.fundingSavings")}
-          </p>
-          <p className="font-semibold tabular-nums">
-            {formatCurrency(savingsPart)}
-            {suffix}
-          </p>
-        </div>
+      <div className="mt-2 grid grid-cols-2 gap-3">
+        <Money
+          id="funding-balance-part"
+          label={`${t("transaction.advanced.fundingBalance")}${suffix}`}
+          value={toCents(installment - savingsPart)}
+          onValueChange={(balance) => setSavingsPart(installment - balance)}
+        />
+        <Money
+          id="funding-savings-part"
+          label={`${t("transaction.advanced.fundingSavings")}${suffix}`}
+          value={savingsPart}
+          onValueChange={setSavingsPart}
+        />
       </div>
     </div>
   );
