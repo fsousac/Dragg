@@ -736,6 +736,38 @@ describe("getPaymentsDueData", () => {
     expect(result.summary.totalInvoices).toBe(0);
   });
 
+  it("does not pin a future closed-cycle invoice due two months out", async () => {
+    // Closes on the 4th, due on the 12th: a purchase on the 10th of next month
+    // falls in a cycle that has not started yet and is due in two months.
+    const card = {
+      id: pmCreditId,
+      name: "Visa",
+      type: "credit",
+      closing_day: 4,
+      due_day: 12,
+    };
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const nextMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+    const rows = [
+      txRow({
+        id: "tx-future",
+        date: `${nextMonth}-10`,
+        amount: 40,
+        payment_method_id: pmCreditId,
+        payment_methods: card,
+      }),
+    ];
+    const ctx = makeCtx([
+      qb({ data: [], error: null }),
+      qb({ data: [], error: null }),
+      ...currentInvoiceQueries(rows),
+    ]);
+
+    const result = await getPaymentsDueData("2000-01", ctx);
+
+    expect(result.currentInvoices).toHaveLength(0);
+  });
+
   it("pins the open invoice due two months out when due_day < closing_day", async () => {
     // Closes on the 12th, due on the 5th: today (15th) sits in the cycle that
     // closes next month and is due the month after.

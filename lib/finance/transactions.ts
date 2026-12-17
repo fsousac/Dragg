@@ -1410,11 +1410,16 @@ async function listCurrentInvoices(
     ),
   );
 
-  // Only invoices still to pay are pinned: the open one and a closed one not
-  // due yet. A due invoice counts as paid.
+  // Only invoices still to pay are pinned: the open one and a closed one due
+  // by next month. A due invoice counts as paid; future cycles stay hidden.
+  const nextMonth = months[1];
   return transactionsByMonth
     .flatMap((transactions) => buildPaymentInvoices(transactions, today))
-    .filter((invoice) => !invoice.isPaid)
+    .filter(
+      (invoice) =>
+        !invoice.isPaid &&
+        (invoice.isOpen || invoice.dueDate.slice(0, 7) <= nextMonth),
+    )
     .sort((left, right) => left.dueDate.localeCompare(right.dueDate));
 }
 
