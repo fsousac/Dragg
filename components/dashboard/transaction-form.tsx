@@ -65,7 +65,7 @@ function getCategoryChipClass(group: string | undefined, isSelected: boolean) {
     case "needs":
       return "border-blue-500/40 bg-blue-500/15 text-blue-400";
     case "wants":
-      return "border-yellow-400/40 bg-yellow-400/15 text-yellow-500 dark:text-yellow-400";
+      return "border-warning/40 bg-warning-bg text-warning";
     case "savings":
       return "border-green-500/40 bg-green-500/15 text-green-400";
     case "income":
@@ -112,7 +112,10 @@ function getSubmitButtonClasses(type: TransactionFormData["type"]) {
 
 function useBaseCategoryGroups(categories: TransactionFormCategory[]) {
   const expenseCategories = useMemo(
-    () => categories.filter((category) => category.id !== "none" && category.group !== "income"),
+    () =>
+      categories.filter(
+        (category) => category.id !== "none" && category.group !== "income",
+      ),
     [categories],
   );
   const incomeCategory = useMemo(
@@ -124,7 +127,8 @@ function useBaseCategoryGroups(categories: TransactionFormCategory[]) {
     [expenseCategories],
   );
   const fallbackExpenseCategoryId = expenseCategories[0]?.id ?? "none";
-  const fallbackSavingsCategoryId = savingsCategories[0]?.id ?? fallbackExpenseCategoryId;
+  const fallbackSavingsCategoryId =
+    savingsCategories[0]?.id ?? fallbackExpenseCategoryId;
 
   return {
     expenseCategories,
@@ -142,8 +146,13 @@ function useTransactionFormCategoryData({
   categories: TransactionFormCategory[];
   t: (key: string) => string;
 }) {
-  const { expenseCategories, incomeCategory, savingsCategories, fallbackExpenseCategoryId, fallbackSavingsCategoryId } =
-    useBaseCategoryGroups(categories);
+  const {
+    expenseCategories,
+    incomeCategory,
+    savingsCategories,
+    fallbackExpenseCategoryId,
+    fallbackSavingsCategoryId,
+  } = useBaseCategoryGroups(categories);
 
   const incomeCategoryOption = useMemo(
     () => ({
@@ -159,12 +168,22 @@ function useTransactionFormCategoryData({
     () =>
       [...expenseCategories]
         .sort(compareCategoriesByGroupOrder)
-        .map((category) => ({ value: category.id, label: t(category.label), group: category.group, icon: category.icon })),
+        .map((category) => ({
+          value: category.id,
+          label: t(category.label),
+          group: category.group,
+          icon: category.icon,
+        })),
     [expenseCategories, t],
   );
   const savingsCategoryOptions = useMemo(
     () =>
-      savingsCategories.map((category) => ({ value: category.id, label: t(category.label), group: category.group, icon: category.icon })),
+      savingsCategories.map((category) => ({
+        value: category.id,
+        label: t(category.label),
+        group: category.group,
+        icon: category.icon,
+      })),
     [savingsCategories, t],
   );
   const expenseOnlyCategoryOptions = useMemo(
@@ -187,13 +206,23 @@ function useTransactionFormCategoryData({
 
 const TRANSACTION_CATEGORY_GROUP_ORDER = { needs: 0, wants: 1, savings: 2 };
 
-function compareCategoriesByGroupOrder(left: { group: string }, right: { group: string }) {
+function compareCategoriesByGroupOrder(
+  left: { group: string },
+  right: { group: string },
+) {
   const order = TRANSACTION_CATEGORY_GROUP_ORDER as Record<string, number>;
   return order[left.group] - order[right.group];
 }
 
-function canUseInstallments(paymentMethod: TransactionFormPaymentMethod | undefined, label: string) {
-  return paymentMethod?.type === "credit" || paymentMethod?.type === "boleto" || label.includes("boleto");
+function canUseInstallments(
+  paymentMethod: TransactionFormPaymentMethod | undefined,
+  label: string,
+) {
+  return (
+    paymentMethod?.type === "credit" ||
+    paymentMethod?.type === "boleto" ||
+    label.includes("boleto")
+  );
 }
 
 function useTransactionFormTypeSyncEffect({
@@ -219,11 +248,15 @@ function useTransactionFormTypeSyncEffect({
       if (currentFormData.type === "income") {
         category = incomeCategoryId;
       } else if (currentFormData.type === "saving") {
-        category = savingsCategories.some((c) => c.id === currentFormData.category)
+        category = savingsCategories.some(
+          (c) => c.id === currentFormData.category,
+        )
           ? currentFormData.category
           : fallbackSavingsCategoryId;
       } else {
-        category = expenseCategories.some((c) => c.id === currentFormData.category)
+        category = expenseCategories.some(
+          (c) => c.id === currentFormData.category,
+        )
           ? currentFormData.category
           : fallbackExpenseCategoryId;
       }
@@ -232,7 +265,9 @@ function useTransactionFormTypeSyncEffect({
         ...currentFormData,
         category,
         paymentMethod:
-          currentFormData.paymentMethod !== "none" ? currentFormData.paymentMethod : (paymentMethods[0]?.id ?? "none"),
+          currentFormData.paymentMethod !== "none"
+            ? currentFormData.paymentMethod
+            : (paymentMethods[0]?.id ?? "none"),
       };
     });
   }, [
@@ -246,14 +281,19 @@ function useTransactionFormTypeSyncEffect({
   ]);
 }
 
-function validateTransactionForm(formData: TransactionFormData, t: (key: string) => string) {
+function validateTransactionForm(
+  formData: TransactionFormData,
+  t: (key: string) => string,
+) {
   const newErrors: Partial<Record<keyof TransactionFormData, string>> = {};
   const parsedDate = parseDateValue(formData.date);
 
-  if (!formData.date || !isValid(parsedDate)) newErrors.date = t("common.required");
+  if (!formData.date || !isValid(parsedDate))
+    newErrors.date = t("common.required");
   if (formData.amount <= 0) newErrors.amount = t("common.required");
   if (!formData.paymentMethod) newErrors.paymentMethod = t("common.required");
-  if (!formData.description?.trim()) newErrors.description = t("common.required");
+  if (!formData.description?.trim())
+    newErrors.description = t("common.required");
 
   return newErrors;
 }
@@ -261,7 +301,9 @@ function validateTransactionForm(formData: TransactionFormData, t: (key: string)
 type TransactionFormSubmitHandlersParams = {
   formData: TransactionFormData;
   setFormData: React.Dispatch<React.SetStateAction<TransactionFormData>>;
-  setErrors: React.Dispatch<React.SetStateAction<Partial<Record<keyof TransactionFormData, string>>>>;
+  setErrors: React.Dispatch<
+    React.SetStateAction<Partial<Record<keyof TransactionFormData, string>>>
+  >;
   today: string;
   fallbackExpenseCategoryId: string;
   paymentMethods: TransactionFormPaymentMethod[];
@@ -313,7 +355,9 @@ function useTransactionFormSubmitHandlers({
     try {
       // A count picked while the select was shown (e.g. with interest on)
       // must not survive once the select is hidden again.
-      const submitted = canInstallment ? formData : { ...formData, installmentCount: 1 };
+      const submitted = canInstallment
+        ? formData
+        : { ...formData, installmentCount: 1 };
       await onSubmit(buildTransactionSubmitData(submitted, advanced));
       toast.success(t("transaction.recordSuccess"));
       resetForm();
@@ -342,22 +386,33 @@ function usePaymentMethodInstallmentEligibility({
   t: (key: string) => string;
   advanced: AdvancedOptionsState;
 }) {
-  const selectedPaymentMethod = paymentMethods.find((pm) => pm.id === formData.paymentMethod);
-  const selectedPaymentMethodLabel = selectedPaymentMethod ? t(selectedPaymentMethod.label).toLowerCase() : "";
+  const selectedPaymentMethod = paymentMethods.find(
+    (pm) => pm.id === formData.paymentMethod,
+  );
+  const selectedPaymentMethodLabel = selectedPaymentMethod
+    ? t(selectedPaymentMethod.label).toLowerCase()
+    : "";
   // Financed operations have installments whatever the payment method.
   const interestOn = advanced.enabled && advanced.interestEnabled;
   const canInstallment =
     formData.type === "expense" &&
-    (interestOn || canUseInstallments(selectedPaymentMethod, selectedPaymentMethodLabel));
+    (interestOn ||
+      canUseInstallments(selectedPaymentMethod, selectedPaymentMethodLabel));
 
   const handlePaymentMethodChange = (value: string) => {
     const nextPaymentMethod = paymentMethods.find((pm) => pm.id === value);
-    const nextPaymentMethodLabel = nextPaymentMethod ? t(nextPaymentMethod.label).toLowerCase() : "";
-    const nextCanInstallment = canUseInstallments(nextPaymentMethod, nextPaymentMethodLabel);
+    const nextPaymentMethodLabel = nextPaymentMethod
+      ? t(nextPaymentMethod.label).toLowerCase()
+      : "";
+    const nextCanInstallment = canUseInstallments(
+      nextPaymentMethod,
+      nextPaymentMethodLabel,
+    );
 
     setFormData({
       ...formData,
-      installmentCount: nextCanInstallment || interestOn ? formData.installmentCount : 1,
+      installmentCount:
+        nextCanInstallment || interestOn ? formData.installmentCount : 1,
       paymentMethod: value,
     });
   };
@@ -365,8 +420,10 @@ function usePaymentMethodInstallmentEligibility({
   return { canInstallment, handlePaymentMethodChange };
 }
 
-const SECTION_LABEL_CLASS = "mb-2.5 block text-xs font-medium uppercase tracking-widest text-muted-foreground";
-const CHIP_ADD_ACTION_CLASS = "border-dashed border-border/40 text-foreground/50 hover:border-border/60 hover:text-foreground/70";
+const SECTION_LABEL_CLASS =
+  "mb-2.5 block text-xs font-medium uppercase tracking-widest text-muted-foreground";
+const CHIP_ADD_ACTION_CLASS =
+  "border-dashed border-border/40 text-foreground/50 hover:border-border/60 hover:text-foreground/70";
 
 const MAX_INSTALLMENT_COUNT = 120;
 
@@ -384,19 +441,32 @@ function getDisplayedCategoryOptions({
   categoryOptions,
 }: {
   type: TransactionFormData["type"];
-  expenseOnlyCategoryOptions: ReturnType<typeof useTransactionFormCategoryData>["expenseOnlyCategoryOptions"];
-  incomeCategoryOption: ReturnType<typeof useTransactionFormCategoryData>["incomeCategoryOption"];
-  savingsCategoryOptions: ReturnType<typeof useTransactionFormCategoryData>["savingsCategoryOptions"];
-  categoryOptions: ReturnType<typeof useTransactionFormCategoryData>["categoryOptions"];
+  expenseOnlyCategoryOptions: ReturnType<
+    typeof useTransactionFormCategoryData
+  >["expenseOnlyCategoryOptions"];
+  incomeCategoryOption: ReturnType<
+    typeof useTransactionFormCategoryData
+  >["incomeCategoryOption"];
+  savingsCategoryOptions: ReturnType<
+    typeof useTransactionFormCategoryData
+  >["savingsCategoryOptions"];
+  categoryOptions: ReturnType<
+    typeof useTransactionFormCategoryData
+  >["categoryOptions"];
 }) {
   if (type === "income") return [incomeCategoryOption];
-  if (type === "saving") return savingsCategoryOptions.length > 0 ? savingsCategoryOptions : categoryOptions;
+  if (type === "saving")
+    return savingsCategoryOptions.length > 0
+      ? savingsCategoryOptions
+      : categoryOptions;
   return expenseOnlyCategoryOptions;
 }
 
 type TransactionFormFieldProps = {
   readonly formData: TransactionFormData;
-  readonly setFormData: React.Dispatch<React.SetStateAction<TransactionFormData>>;
+  readonly setFormData: React.Dispatch<
+    React.SetStateAction<TransactionFormData>
+  >;
 };
 
 type TransactionTypeSelectorProps = TransactionFormFieldProps & {
@@ -407,7 +477,10 @@ type TransactionTypeSelectorProps = TransactionFormFieldProps & {
   readonly t: (key: string) => string;
 };
 
-const TRANSACTION_TYPE_ACTIVE_CLASS: Record<TransactionFormData["type"], string> = {
+const TRANSACTION_TYPE_ACTIVE_CLASS: Record<
+  TransactionFormData["type"],
+  string
+> = {
   expense: "bg-red-500/20 border border-red-500/40 text-red-400 shadow-sm",
   income: "bg-green-500/20 border border-green-500/40 text-green-400 shadow-sm",
   saving: "bg-blue-500/20 border border-blue-500/40 text-blue-400 shadow-sm",
@@ -429,7 +502,12 @@ function getTransactionTypeButtonConfigs({
         : fallbackExpenseCategoryId,
       installmentCount: formData.installmentCount,
     },
-    { type: "income" as const, labelKey: "transaction.typeIncome", category: incomeCategoryId, installmentCount: 1 },
+    {
+      type: "income" as const,
+      labelKey: "transaction.typeIncome",
+      category: incomeCategoryId,
+      installmentCount: 1,
+    },
     {
       type: "saving" as const,
       labelKey: "transaction.typeSaving",
@@ -475,12 +553,23 @@ type TransactionAmountSectionProps = TransactionFormFieldProps & {
   readonly t: (key: string) => string;
 };
 
-function TransactionAmountSection({ formData, setFormData, error, t }: TransactionAmountSectionProps) {
+function TransactionAmountSection({
+  formData,
+  setFormData,
+  error,
+  t,
+}: TransactionAmountSectionProps) {
   return (
     <div className="rounded-xl border border-border/40 bg-card px-4 py-5">
-      <p className="mb-3 text-center text-sm text-muted-foreground">{t("transaction.amount")}</p>
+      <p className="mb-3 text-center text-sm text-muted-foreground">
+        {t("transaction.amount")}
+      </p>
       <div className="flex items-center justify-center align-middle gap-1.5 mx-2">
-        <span className={`text-md font-semibold pt-1.5 ${getAmountColorClass(formData.type)}`}>R$</span>
+        <span
+          className={`text-md font-semibold pt-1.5 ${getAmountColorClass(formData.type)}`}
+        >
+          R$
+        </span>
         <CurrencyInput
           id="amount"
           label={t("transaction.amount")}
@@ -491,13 +580,17 @@ function TransactionAmountSection({ formData, setFormData, error, t }: Transacti
           inputClassName="w-fill border-0 bg-transparent p-0 text-center !text-3xl font-bold tabular-nums shadow-none placeholder:text-foreground/25 focus-visible:ring-0"
         />
       </div>
-      {error && <p className="mt-2 text-center text-xs text-destructive">{error}</p>}
+      {error && (
+        <p className="mt-2 text-center text-xs text-destructive">{error}</p>
+      )}
     </div>
   );
 }
 
 type TransactionCategoryChipsProps = TransactionFormFieldProps & {
-  readonly displayedCategoryOptions: ReturnType<typeof getDisplayedCategoryOptions>;
+  readonly displayedCategoryOptions: ReturnType<
+    typeof getDisplayedCategoryOptions
+  >;
   readonly createCategoryAction?: (data: CreateCategoryInput) => Promise<void>;
   readonly setIsCategoryDialogOpen: (open: boolean) => void;
   readonly router: ReturnType<typeof useRouter>;
@@ -525,10 +618,14 @@ function TransactionCategoryChips({
             <button
               key={option.value}
               type="button"
-              onClick={() => setFormData({ ...formData, category: option.value })}
+              onClick={() =>
+                setFormData({ ...formData, category: option.value })
+              }
               className={`${CHIP_BASE_CLASS} ${getCategoryChipClass(option.group, isSelected)}`}
             >
-              {option.icon && <span className="text-sm leading-none">{option.icon}</span>}
+              {option.icon && (
+                <span className="text-sm leading-none">{option.icon}</span>
+              )}
               <span>{option.label}</span>
             </button>
           );
@@ -539,7 +636,8 @@ function TransactionCategoryChips({
             onClick={
               createCategoryAction
                 ? () => setIsCategoryDialogOpen(true)
-                : () => router.push(withSelectedMonth("/categories", searchParams))
+                : () =>
+                    router.push(withSelectedMonth("/categories", searchParams))
             }
             className={`${CHIP_BASE_CLASS} ${CHIP_ADD_ACTION_CLASS}`}
           >
@@ -557,7 +655,9 @@ type TransactionPaymentMethodChipsProps = {
   readonly paymentMethods: TransactionFormPaymentMethod[];
   readonly handlePaymentMethodChange: (value: string) => void;
   readonly error: string | undefined;
-  readonly createPaymentMethodAction?: (data: CreatePaymentMethodInput) => Promise<void>;
+  readonly createPaymentMethodAction?: (
+    data: CreatePaymentMethodInput,
+  ) => Promise<void>;
   readonly setIsPaymentDialogOpen: (open: boolean) => void;
   readonly router: ReturnType<typeof useRouter>;
   readonly searchParams: ReturnType<typeof useSearchParams>;
@@ -577,7 +677,9 @@ function TransactionPaymentMethodChips({
 }: TransactionPaymentMethodChipsProps) {
   return (
     <div>
-      <span className={SECTION_LABEL_CLASS}>{t("transaction.paymentMethod")}</span>
+      <span className={SECTION_LABEL_CLASS}>
+        {t("transaction.paymentMethod")}
+      </span>
       <div className="flex flex-wrap gap-2 min-w-0 max-w-full">
         {paymentMethods.map((pm) => (
           <button
@@ -585,7 +687,9 @@ function TransactionPaymentMethodChips({
             type="button"
             onClick={() => handlePaymentMethodChange(pm.id)}
             className={`${CHIP_BASE_CLASS} ${
-              formData.paymentMethod === pm.id ? CHIP_SELECTED_CLASS : CHIP_IDLE_CLASS
+              formData.paymentMethod === pm.id
+                ? CHIP_SELECTED_CLASS
+                : CHIP_IDLE_CLASS
             }`}
           >
             {t(pm.label)}
@@ -615,7 +719,13 @@ type TransactionDateFieldProps = TransactionFormFieldProps & {
   readonly t: (key: string) => string;
 };
 
-function TransactionDateField({ formData, setFormData, error, todayDateInputValue, t }: TransactionDateFieldProps) {
+function TransactionDateField({
+  formData,
+  setFormData,
+  error,
+  todayDateInputValue,
+  t,
+}: TransactionDateFieldProps) {
   return (
     <CompactInput
       label={t("transaction.date")}
@@ -624,7 +734,12 @@ function TransactionDateField({ formData, setFormData, error, todayDateInputValu
       inputMode="text"
       placeholder="dd/MM/yyyy"
       value={toDateInputValue(formData.date) || todayDateInputValue}
-      onChange={(event) => setFormData({ ...formData, date: fromDateInputValue(event.target.value) })}
+      onChange={(event) =>
+        setFormData({
+          ...formData,
+          date: fromDateInputValue(event.target.value),
+        })
+      }
       icon={<Calendar className="w-4 h-4" />}
       error={error}
       inputClassName="w-full max-w-full min-w-0 appearance-none overflow-hidden pr-3 text-left [&::-webkit-calendar-picker-indicator]:shrink-0 [&::-webkit-date-and-time-value]:min-w-0 [&::-webkit-date-and-time-value]:overflow-hidden [&::-webkit-date-and-time-value]:text-left"
@@ -664,7 +779,9 @@ function TransactionInstallmentsField({
         }
       />
       {canInstallment ? null : (
-        <p className="text-xs text-muted-foreground">{t("transaction.installmentUnavailable")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("transaction.installmentUnavailable")}
+        </p>
       )}
     </div>
   );
@@ -676,7 +793,11 @@ type TransactionSubmitButtonProps = {
   readonly t: (key: string) => string;
 };
 
-function TransactionSubmitButton({ isLoading, type, t }: TransactionSubmitButtonProps) {
+function TransactionSubmitButton({
+  isLoading,
+  type,
+  t,
+}: TransactionSubmitButtonProps) {
   return (
     <Button
       type="submit"
@@ -709,7 +830,9 @@ type TransactionFormDialogsProps = {
   readonly createCategoryAction?: (data: CreateCategoryInput) => Promise<void>;
   readonly isCategoryDialogOpen: boolean;
   readonly setIsCategoryDialogOpen: (open: boolean) => void;
-  readonly createPaymentMethodAction?: (data: CreatePaymentMethodInput) => Promise<void>;
+  readonly createPaymentMethodAction?: (
+    data: CreatePaymentMethodInput,
+  ) => Promise<void>;
   readonly isPaymentDialogOpen: boolean;
   readonly setIsPaymentDialogOpen: (open: boolean) => void;
 };
@@ -770,24 +893,33 @@ function useTransactionFormBaseState({
   categories,
   paymentMethods,
   initialAdvanced = DEFAULT_ADVANCED_OPTIONS,
-}: Pick<TransactionFormProps, "categories" | "paymentMethods" | "initialAdvanced">) {
+}: Pick<
+  TransactionFormProps,
+  "categories" | "paymentMethods" | "initialAdvanced"
+>) {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { today, todayDateInputValue } = getTodayValues();
 
-  const [errors, setErrors] = useState<Partial<Record<keyof TransactionFormData, string>>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof TransactionFormData, string>>
+  >({});
   const [formData, setFormData] = useState<TransactionFormData>({
     type: "expense",
     date: today,
     amount: 0,
-    category: categories.find((category) => category.id !== "none" && category.group !== "income")?.id ?? "none",
+    category:
+      categories.find(
+        (category) => category.id !== "none" && category.group !== "income",
+      )?.id ?? "none",
     paymentMethod: paymentMethods[0]?.id ?? "none",
     installmentCount: 1,
     description: "",
     notes: "",
   });
-  const [advanced, setAdvanced] = useState<AdvancedOptionsState>(initialAdvanced);
+  const [advanced, setAdvanced] =
+    useState<AdvancedOptionsState>(initialAdvanced);
   const uiState = useTransactionFormUiState();
   const categoryData = useTransactionFormCategoryData({ categories, t });
 
@@ -828,7 +960,16 @@ function useTransactionFormHandlers({
   paymentMethods: TransactionFormPaymentMethod[];
   onSubmit: (data: TransactionFormData) => Promise<void>;
 }) {
-  const { formData, setFormData, setErrors, today, fallbackExpenseCategoryId, t, router, setIsLoading } = base;
+  const {
+    formData,
+    setFormData,
+    setErrors,
+    today,
+    fallbackExpenseCategoryId,
+    t,
+    router,
+    setIsLoading,
+  } = base;
 
   useTransactionFormTypeSyncEffect({
     setFormData,
@@ -840,13 +981,14 @@ function useTransactionFormHandlers({
     paymentMethods,
   });
 
-  const { canInstallment, handlePaymentMethodChange } = usePaymentMethodInstallmentEligibility({
-    formData,
-    setFormData,
-    paymentMethods,
-    t,
-    advanced: base.advanced,
-  });
+  const { canInstallment, handlePaymentMethodChange } =
+    usePaymentMethodInstallmentEligibility({
+      formData,
+      setFormData,
+      paymentMethods,
+      t,
+      advanced: base.advanced,
+    });
 
   const { handleSubmit } = useTransactionFormSubmitHandlers({
     formData,
@@ -872,9 +1014,20 @@ function useTransactionFormState({
   paymentMethods,
   onSubmit,
   initialAdvanced,
-}: Pick<TransactionFormProps, "categories" | "paymentMethods" | "onSubmit" | "initialAdvanced">) {
-  const base = useTransactionFormBaseState({ categories, paymentMethods, initialAdvanced });
-  const handlers = useTransactionFormHandlers({ base, paymentMethods, onSubmit });
+}: Pick<
+  TransactionFormProps,
+  "categories" | "paymentMethods" | "onSubmit" | "initialAdvanced"
+>) {
+  const base = useTransactionFormBaseState({
+    categories,
+    paymentMethods,
+    initialAdvanced,
+  });
+  const handlers = useTransactionFormHandlers({
+    base,
+    paymentMethods,
+    onSubmit,
+  });
 
   return { ...base, ...handlers, paymentMethods };
 }
@@ -899,7 +1052,9 @@ function TransactionDescriptionAndNotesFields({
         inputMode="text"
         placeholder={t("transaction.descriptionPlaceholder")}
         value={formData.description}
-        onChange={(event) => setFormData({ ...formData, description: event.target.value })}
+        onChange={(event) =>
+          setFormData({ ...formData, description: event.target.value })
+        }
         icon={<Tag className="w-4 h-4" />}
         error={errors.description}
       />
@@ -907,7 +1062,9 @@ function TransactionDescriptionAndNotesFields({
         label={t("transaction.notes")}
         id="notes"
         value={formData.notes || ""}
-        onChange={(event) => setFormData({ ...formData, notes: event.target.value })}
+        onChange={(event) =>
+          setFormData({ ...formData, notes: event.target.value })
+        }
         placeholder={t("transaction.notesPlaceholder")}
         icon={<FileText className="w-4 h-4" />}
       />
@@ -915,8 +1072,18 @@ function TransactionDescriptionAndNotesFields({
   );
 }
 
-function TransactionFormView(props: TransactionFormProps & TransactionFormState) {
-  const { formData, setFormData, errors, handleSubmit, isLoading, t, displayedCategoryOptions } = props;
+function TransactionFormView(
+  props: TransactionFormProps & TransactionFormState,
+) {
+  const {
+    formData,
+    setFormData,
+    errors,
+    handleSubmit,
+    isLoading,
+    t,
+    displayedCategoryOptions,
+  } = props;
 
   return (
     <div className="w-full min-w-0">
@@ -927,7 +1094,10 @@ function TransactionFormView(props: TransactionFormProps & TransactionFormState)
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-x-6 lg:gap-y-5 min-w-0">
           {/* How it is paid: each field depends on the one above it. */}
           <div className="flex flex-col gap-5 min-w-0">
-            <TransactionPaymentMethodChips {...props} error={errors.paymentMethod} />
+            <TransactionPaymentMethodChips
+              {...props}
+              error={errors.paymentMethod}
+            />
             {formData.type === "expense" ? (
               <>
                 <TransactionInstallmentsField {...props} />
@@ -942,13 +1112,25 @@ function TransactionFormView(props: TransactionFormProps & TransactionFormState)
           </div>
 
           <div className="flex flex-col gap-5 min-w-0">
-            <TransactionCategoryChips {...props} displayedCategoryOptions={displayedCategoryOptions} />
-            <TransactionDescriptionAndNotesFields formData={formData} setFormData={setFormData} errors={errors} t={t} />
+            <TransactionCategoryChips
+              {...props}
+              displayedCategoryOptions={displayedCategoryOptions}
+            />
+            <TransactionDescriptionAndNotesFields
+              formData={formData}
+              setFormData={setFormData}
+              errors={errors}
+              t={t}
+            />
             <TransactionDateField {...props} error={errors.date} />
           </div>
         </div>
 
-        <TransactionSubmitButton isLoading={isLoading} type={formData.type} t={t} />
+        <TransactionSubmitButton
+          isLoading={isLoading}
+          type={formData.type}
+          t={t}
+        />
       </form>
 
       <TransactionFormDialogs {...props} />

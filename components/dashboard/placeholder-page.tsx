@@ -1,4 +1,4 @@
-"use client"
+"use client";
 
 import {
   ArrowLeftRight,
@@ -10,8 +10,8 @@ import {
   Settings,
   Target,
   type LucideIcon,
-} from "lucide-react"
-import { useI18n } from "@/lib/i18n"
+} from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const icons = {
   budgets: PieChart,
@@ -22,12 +22,12 @@ const icons = {
   reports: BarChart3,
   settings: Settings,
   transactions: ArrowLeftRight,
-} satisfies Record<string, LucideIcon>
+} satisfies Record<string, LucideIcon>;
 
 interface PlaceholderPageProps {
-  descriptionKey: string
-  icon: keyof typeof icons
-  titleKey: string
+  descriptionKey: string;
+  icon: keyof typeof icons;
+  titleKey: string;
 }
 
 export function PlaceholderPage({
@@ -35,8 +35,8 @@ export function PlaceholderPage({
   icon,
   titleKey,
 }: PlaceholderPageProps) {
-  const { t } = useI18n()
-  const Icon = icons[icon]
+  const { t } = useI18n();
+  const Icon = icons[icon];
 
   return (
     <section className="flex min-h-[calc(100vh-9rem)] items-center justify-center">
@@ -55,5 +55,5 @@ export function PlaceholderPage({
         </p>
       </div>
     </section>
-  )
+  );
 }

@@ -1,11 +1,11 @@
-import { AppShell } from "@/components/dashboard/app-shell"
-import { CategoriesScreen } from "@/components/dashboard/categories-screen"
+import { AppShell } from "@/components/dashboard/app-shell";
+import { CategoriesScreen } from "@/components/dashboard/categories-screen";
 import {
   createCategoryAction,
   deleteCategoryAction,
   updateCategoryAction,
-} from "@/app/transactions/actions"
-import { listCategoryOverview } from "@/lib/finance/transactions"
+} from "@/app/transactions/actions";
+import { listCategoryOverview } from "@/lib/finance/transactions";
 
 type CategoriesPageProps = {
   searchParams?: Promise<{
@@ -20,7 +20,7 @@ export default async function CategoriesPage({
   const selectedMonth = Array.isArray(resolvedSearchParams?.month)
     ? resolvedSearchParams.month[0]
     : resolvedSearchParams?.month;
-  const categories = await listCategoryOverview(selectedMonth)
+  const categories = await listCategoryOverview(selectedMonth);
 
   return (
     <AppShell>
@@ -31,5 +31,5 @@ export default async function CategoriesPage({
         updateCategoryAction={updateCategoryAction}
       />
     </AppShell>
-  )
+  );
 }

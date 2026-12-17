@@ -145,7 +145,10 @@ function baseProps(overrides: Partial<FormProps> = {}): FormProps {
   };
 }
 
-function fillRequiredFields(overrides?: { description?: string; amount?: string }) {
+function fillRequiredFields(overrides?: {
+  description?: string;
+  amount?: string;
+}) {
   fireEvent.change(screen.getByPlaceholderText("e.g. Groceries"), {
     target: { value: overrides?.description ?? "Groceries" },
   });
@@ -203,7 +206,9 @@ describe("TransactionForm type tabs", () => {
   });
 
   it("falls back to all expense categories for saving type when there are no savings categories", () => {
-    render(<TransactionForm {...baseProps({ categories: categoriesNoSavings })} />);
+    render(
+      <TransactionForm {...baseProps({ categories: categoriesNoSavings })} />,
+    );
 
     fireEvent.click(screen.getByText("Saving"));
     expect(screen.getByText("Rent")).toBeInTheDocument();
@@ -215,7 +220,7 @@ describe("TransactionForm type tabs", () => {
 
     fireEvent.click(screen.getByText("Entertainment"));
     expect(screen.getByText("Entertainment").closest("button")).toHaveClass(
-      "bg-yellow-400/15",
+      "bg-warning-bg",
     );
   });
 
@@ -232,7 +237,9 @@ describe("TransactionForm type tabs", () => {
     ];
 
     render(
-      <TransactionForm {...baseProps({ categories: categoriesWithUnknownGroup })} />,
+      <TransactionForm
+        {...baseProps({ categories: categoriesWithUnknownGroup })}
+      />,
     );
 
     fireEvent.click(screen.getByText("data.category.other-thing"));
@@ -243,7 +250,9 @@ describe("TransactionForm type tabs", () => {
 
   it("keeps a still-valid savings category on a categories prop change, and falls back once it becomes invalid while on saving type", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    const { rerender } = render(<TransactionForm {...baseProps({ onSubmit })} />);
+    const { rerender } = render(
+      <TransactionForm {...baseProps({ onSubmit })} />,
+    );
 
     fireEvent.click(screen.getByText("Saving"));
     expect(screen.getByText("Investments").closest("button")).toHaveClass(
@@ -254,7 +263,9 @@ describe("TransactionForm type tabs", () => {
     // re-run while still on "saving" and the selected category is still
     // valid -> exercises the "keep current category" branch.
     rerender(
-      <TransactionForm {...baseProps({ onSubmit, categories: [...categories] })} />,
+      <TransactionForm
+        {...baseProps({ onSubmit, categories: [...categories] })}
+      />,
     );
     expect(screen.getByText("Investments").closest("button")).toHaveClass(
       "border-green-500/40",
@@ -290,7 +301,10 @@ describe("TransactionForm type tabs", () => {
     // the effect (as opposed to the tab-click handler, which sets it directly).
     rerender(
       <TransactionForm
-        {...baseProps({ categories: [...categories], paymentMethods: [...paymentMethods] })}
+        {...baseProps({
+          categories: [...categories],
+          paymentMethods: [...paymentMethods],
+        })}
       />,
     );
     expect(screen.getByText("Receipts")).toBeInTheDocument();
@@ -312,7 +326,11 @@ describe("empty categories/payment methods edge case", () => {
   it("falls back to 'none' defaults everywhere and still submits successfully", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const { toast } = await import("sonner");
-    render(<TransactionForm {...baseProps({ onSubmit, categories: [], paymentMethods: [] })} />);
+    render(
+      <TransactionForm
+        {...baseProps({ onSubmit, categories: [], paymentMethods: [] })}
+      />,
+    );
 
     fillRequiredFields();
     submit();
@@ -332,7 +350,9 @@ describe("handlePaymentMethodChange defensive fallback", () => {
       { id: "pm-credit", label: "pm.credit", type: "credit" },
     ];
     render(
-      <TransactionForm {...baseProps({ paymentMethods: mutablePaymentMethods })} />,
+      <TransactionForm
+        {...baseProps({ paymentMethods: mutablePaymentMethods })}
+      />,
     );
 
     const creditButton = screen.getByText("Credit Card").closest("button")!;
@@ -354,16 +374,24 @@ describe("installment eligibility across payment method types", () => {
     screen.getByLabelText("Number of installments") as HTMLInputElement;
 
   it("enables the installment input for credit/boleto/label-contains-boleto methods and disables it for debit, resetting the count on non-installment methods", () => {
-    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
+    render(
+      <TransactionForm
+        {...baseProps({ paymentMethods: paymentMethodsAllTypes })}
+      />,
+    );
 
     // Default payment method is debit -> input stays visible but disabled, with the reason.
     expect(installmentInput()).toBeDisabled();
-    expect(screen.getByText("transaction.installmentUnavailable")).toBeInTheDocument();
+    expect(
+      screen.getByText("transaction.installmentUnavailable"),
+    ).toBeInTheDocument();
 
     // Switch to credit -> input is enabled (type === "credit" branch).
     fireEvent.click(screen.getByText("Credit Card"));
     expect(installmentInput()).toBeEnabled();
-    expect(screen.queryByText("transaction.installmentUnavailable")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("transaction.installmentUnavailable"),
+    ).not.toBeInTheDocument();
     expect(installmentInput().value).toBe("1");
 
     // Bump installment count to 3 while on the credit method.
@@ -389,17 +417,27 @@ describe("installment eligibility across payment method types", () => {
   });
 
   it("hides the installment input outside of expense type even with a credit payment method", () => {
-    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
+    render(
+      <TransactionForm
+        {...baseProps({ paymentMethods: paymentMethodsAllTypes })}
+      />,
+    );
 
     fireEvent.click(screen.getByText("Credit Card"));
     expect(screen.getByLabelText("Number of installments")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Saving"));
-    expect(screen.queryByLabelText("Number of installments")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Number of installments"),
+    ).not.toBeInTheDocument();
   });
 
   it("accepts a value above the old 24-installment ceiling, e.g. 36", () => {
-    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
+    render(
+      <TransactionForm
+        {...baseProps({ paymentMethods: paymentMethodsAllTypes })}
+      />,
+    );
     fireEvent.click(screen.getByText("Credit Card"));
 
     fireEvent.change(installmentInput(), { target: { value: "36" } });
@@ -407,7 +445,11 @@ describe("installment eligibility across payment method types", () => {
   });
 
   it("clamps a value above the 120-installment cap down to 120", () => {
-    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
+    render(
+      <TransactionForm
+        {...baseProps({ paymentMethods: paymentMethodsAllTypes })}
+      />,
+    );
     fireEvent.click(screen.getByText("Credit Card"));
 
     fireEvent.change(installmentInput(), { target: { value: "121" } });
@@ -415,7 +457,11 @@ describe("installment eligibility across payment method types", () => {
   });
 
   it("falls back to 1 for non-numeric or empty input instead of crashing or producing NaN", () => {
-    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
+    render(
+      <TransactionForm
+        {...baseProps({ paymentMethods: paymentMethodsAllTypes })}
+      />,
+    );
     fireEvent.click(screen.getByText("Credit Card"));
 
     fireEvent.change(installmentInput(), { target: { value: "abc" } });
@@ -427,7 +473,11 @@ describe("installment eligibility across payment method types", () => {
   });
 
   it("clamps a zero or negative value up to 1", () => {
-    render(<TransactionForm {...baseProps({ paymentMethods: paymentMethodsAllTypes })} />);
+    render(
+      <TransactionForm
+        {...baseProps({ paymentMethods: paymentMethodsAllTypes })}
+      />,
+    );
     fireEvent.click(screen.getByText("Credit Card"));
 
     fireEvent.change(installmentInput(), { target: { value: "0" } });
@@ -537,9 +587,9 @@ describe("successful submission", () => {
           .value,
       ).toBe("");
     });
-    expect((screen.getByPlaceholderText("0,00") as HTMLInputElement).value).toBe(
-      "",
-    );
+    expect(
+      (screen.getByPlaceholderText("0,00") as HTMLInputElement).value,
+    ).toBe("");
   });
 });
 
@@ -548,7 +598,9 @@ describe("failed submission", () => {
     const error = new Error("network down");
     const onSubmit = vi.fn().mockRejectedValue(error);
     const { toast } = await import("sonner");
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     render(<TransactionForm {...baseProps({ onSubmit })} />);
     fillRequiredFields();
@@ -596,9 +648,12 @@ describe("add category / add payment method chips", () => {
     fireEvent.click(screen.getByText("Add payment method"));
     await screen.findByText("New payment method");
 
-    fireEvent.change(screen.getByPlaceholderText("paymentMethod.namePlaceholder"), {
-      target: { value: "Cash Wallet" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("paymentMethod.namePlaceholder"),
+      {
+        target: { value: "Cash Wallet" },
+      },
+    );
     fireEvent.click(screen.getByText("paymentMethod.create"));
 
     await vi.waitFor(() => {
@@ -636,11 +691,20 @@ describe("advanced options", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<TransactionForm {...baseProps({ onSubmit })} />);
     fillRequiredFields();
-    await userEvent.click(screen.getByRole("switch", { name: "transaction.advanced.toggle" }));
-    await userEvent.click(screen.getByRole("radio", { name: "transaction.advanced.fundingSavings" }));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "transaction.advanced.toggle" }),
+    );
+    await userEvent.click(
+      screen.getByRole("radio", {
+        name: "transaction.advanced.fundingSavings",
+      }),
+    );
     submit();
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ amount: 100, savingsFundedAmount: 100 });
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      amount: 100,
+      savingsFundedAmount: 100,
+    });
   });
 
   it("enables the installment count on a debit method when interest is on, and submits financing", async () => {
@@ -648,13 +712,24 @@ describe("advanced options", () => {
     render(<TransactionForm {...baseProps({ onSubmit })} />);
     fillRequiredFields();
     expect(screen.getByLabelText("Number of installments")).toBeDisabled();
-    await userEvent.click(screen.getByRole("switch", { name: "transaction.advanced.toggle" }));
-    await userEvent.click(screen.getByRole("switch", { name: "transaction.advanced.interestToggle" }));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "transaction.advanced.toggle" }),
+    );
+    await userEvent.click(
+      screen.getByRole("switch", {
+        name: "transaction.advanced.interestToggle",
+      }),
+    );
     expect(screen.getByLabelText("Number of installments")).toBeEnabled();
-    fireEvent.change(screen.getByLabelText("transaction.advanced.rate"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("transaction.advanced.rate"), {
+      target: { value: "2" },
+    });
     submit();
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0][0].financing).toMatchObject({ rate: 2, rateInputMode: "rate" });
+    expect(onSubmit.mock.calls[0][0].financing).toMatchObject({
+      rate: 2,
+      rateInputMode: "rate",
+    });
   });
 
   it("submits a single installment on a debit method once interest is turned off again", async () => {
@@ -662,13 +737,22 @@ describe("advanced options", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<TransactionForm {...baseProps({ onSubmit })} />);
     fillRequiredFields();
-    await user.click(screen.getByRole("switch", { name: "transaction.advanced.toggle" }));
-    const interestToggle = screen.getByRole("switch", { name: "transaction.advanced.interestToggle" });
+    await user.click(
+      screen.getByRole("switch", { name: "transaction.advanced.toggle" }),
+    );
+    const interestToggle = screen.getByRole("switch", {
+      name: "transaction.advanced.interestToggle",
+    });
     await user.click(interestToggle);
-    fireEvent.change(screen.getByLabelText("Number of installments"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Number of installments"), {
+      target: { value: "3" },
+    });
     await user.click(interestToggle);
     expect(screen.getByLabelText("Number of installments")).toBeDisabled();
-    expect((screen.getByLabelText("Number of installments") as HTMLInputElement).value).toBe("1");
+    expect(
+      (screen.getByLabelText("Number of installments") as HTMLInputElement)
+        .value,
+    ).toBe("1");
     submit();
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ installmentCount: 1 });

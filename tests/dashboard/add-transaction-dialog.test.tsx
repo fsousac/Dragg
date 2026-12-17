@@ -126,7 +126,9 @@ describe("AddTransactionDialog", () => {
   it("does not close the dialog when the parent onSubmit rejects", async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error("boom"));
     const onOpenChange = vi.fn();
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     render(
       <AddTransactionDialog

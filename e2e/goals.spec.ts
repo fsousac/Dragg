@@ -37,5 +37,7 @@ test("creates a goal, adds funds, and deletes it", async ({ page }) => {
     .click();
 
   await expect(page.getByText("Goal deleted successfully.")).toBeVisible();
-  await expect(page.locator('[data-slot="card"]').filter({ hasText: goalName })).toHaveCount(0);
+  await expect(
+    page.locator('[data-slot="card"]').filter({ hasText: goalName }),
+  ).toHaveCount(0);
 });

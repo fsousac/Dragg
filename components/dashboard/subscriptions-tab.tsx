@@ -105,7 +105,9 @@ function SubscriptionInfo({
             variant={payment.status === "paused" ? "warning" : "secondary"}
             className={cn(
               "shrink-0 text-xs",
-              payment.status !== "paused" ? statusColor[payment.status] : undefined,
+              payment.status !== "paused"
+                ? statusColor[payment.status]
+                : undefined,
             )}
           >
             {t(`common.${payment.status}`)}

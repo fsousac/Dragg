@@ -109,14 +109,20 @@ const EXPENSES_OVER_TIME_RESPONSIVE_PROPS = {
   minHeight: 0,
   initialDimension: { width: 1, height: 200 },
 } as const;
-const EXPENSES_OVER_TIME_AXIS_TICK = { fill: "var(--muted-foreground)", fontSize: 12 };
+const EXPENSES_OVER_TIME_AXIS_TICK = {
+  fill: "var(--muted-foreground)",
+  fontSize: 12,
+};
 const EXPENSES_OVER_TIME_AREA_ANIMATION = {
   isAnimationActive: true,
   animationDuration: 800,
   animationEasing: "ease-in-out" as const,
 };
 
-function formatExpensesOverTimeTick(value: number | string, formatCurrency: (value: number) => string) {
+function formatExpensesOverTimeTick(
+  value: number | string,
+  formatCurrency: (value: number) => string,
+) {
   return formatCurrency(Number(value)).replace(/([,.]00|,00)$/, "");
 }
 
@@ -135,16 +141,31 @@ function ExpensesOverTimeAreaChart({
     <ResponsiveContainer {...EXPENSES_OVER_TIME_RESPONSIVE_PROPS}>
       <AreaChart data={chartData}>
         <ExpenseAreaGradientDef />
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={EXPENSES_OVER_TIME_AXIS_TICK} />
+        <CartesianGrid
+          strokeDasharray="3 3"
+          vertical={false}
+          stroke="rgba(255,255,255,0.05)"
+        />
+        <XAxis
+          dataKey="month"
+          axisLine={false}
+          tickLine={false}
+          tick={EXPENSES_OVER_TIME_AXIS_TICK}
+        />
         <YAxis
           axisLine={false}
           tickLine={false}
           tick={EXPENSES_OVER_TIME_AXIS_TICK}
-          tickFormatter={(value) => formatExpensesOverTimeTick(value, formatCurrency)}
+          tickFormatter={(value) =>
+            formatExpensesOverTimeTick(value, formatCurrency)
+          }
           width={60}
         />
-        <Tooltip content={<ExpensesOverTimeTooltip formatCurrency={formatCurrency} t={t} />} />
+        <Tooltip
+          content={
+            <ExpensesOverTimeTooltip formatCurrency={formatCurrency} t={t} />
+          }
+        />
         <Area
           type="monotone"
           dataKey="amount"
@@ -429,7 +450,9 @@ function DailyExpensesYAxis({
       width={isMobile ? 56 : 72}
       tickCount={isMobile ? 4 : 5}
       className="text-xs"
-      tickFormatter={(value) => formatCurrency(Number(value), { locale, currency })}
+      tickFormatter={(value) =>
+        formatCurrency(Number(value), { locale, currency })
+      }
     />
   );
 }
@@ -447,12 +470,25 @@ function DailyExpensesAreaChart({
     <ResponsiveContainer {...DAILY_EXPENSES_RESPONSIVE_PROPS}>
       <AreaChart
         data={chartData}
-        margin={{ top: 8, right: isMobile ? 4 : 12, left: isMobile ? -8 : 0, bottom: 0 }}
+        margin={{
+          top: 8,
+          right: isMobile ? 4 : 12,
+          left: isMobile ? -8 : 0,
+          bottom: 0,
+        }}
       >
         <DailyExpensesGradientDef />
-        <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border" />
+        <CartesianGrid
+          strokeDasharray="3 3"
+          vertical={false}
+          className="stroke-border"
+        />
         <DailyExpensesXAxis endDay={endDay} xTicks={xTicks} />
-        <DailyExpensesYAxis currency={currency} isMobile={isMobile} locale={locale} />
+        <DailyExpensesYAxis
+          currency={currency}
+          isMobile={isMobile}
+          locale={locale}
+        />
         <Tooltip
           content={
             <DailyExpensesTooltip currency={currency} locale={locale} t={t} />
@@ -518,7 +554,11 @@ function DailyExpensesSplineChartBody(
   return (
     <CardContent>
       <div className="h-60 min-h-0 min-w-0 sm:h-72">
-        {hasData ? <DailyExpensesAreaChart {...props} /> : <NoDataMessage t={t} />}
+        {hasData ? (
+          <DailyExpensesAreaChart {...props} />
+        ) : (
+          <NoDataMessage t={t} />
+        )}
       </div>
     </CardContent>
   );

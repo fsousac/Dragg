@@ -28,7 +28,9 @@ function mockSupabase(
 ) {
   vi.mocked(createClient).mockResolvedValue({
     auth: {
-      getClaims: vi.fn().mockResolvedValue({ data: claims ? { claims } : null }),
+      getClaims: vi
+        .fn()
+        .mockResolvedValue({ data: claims ? { claims } : null }),
       getUser: vi.fn().mockResolvedValue({ data: { user } }),
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

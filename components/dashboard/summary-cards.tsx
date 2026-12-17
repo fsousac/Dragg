@@ -17,7 +17,7 @@ import { NumberCounter } from "@/components/ui/number-counter";
 
 const COLOR_POSITIVE = "#22C55E";
 const COLOR_NEGATIVE = "#EF4444";
-const COLOR_SAVINGS  = "#8B5CF6";
+const COLOR_SAVINGS = "#8B5CF6";
 
 function cardColor(hex: string) {
   return { color: hex, bg: `${hex}1A` };
@@ -147,7 +147,10 @@ function buildSummaryCards(summaryData: SummaryData): SummaryCard[] {
   ];
 }
 
-export function SummaryCards({ summaryData, onAddTransaction }: SummaryCardsProps) {
+export function SummaryCards({
+  summaryData,
+  onAddTransaction,
+}: SummaryCardsProps) {
   const { formatCurrency, t } = useI18n();
   const formatTrend = (value: number) =>
     `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;

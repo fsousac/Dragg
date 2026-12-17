@@ -9,9 +9,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 function mockSupabase(termsAccepted: boolean | null) {
-  const single = vi
-    .fn()
-    .mockResolvedValue({ data: { terms_accepted: termsAccepted }, error: null });
+  const single = vi.fn().mockResolvedValue({
+    data: { terms_accepted: termsAccepted },
+    error: null,
+  });
   const eq = vi.fn(() => ({ single }));
   const select = vi.fn(() => ({ eq }));
   const from = vi.fn(() => ({ select }));

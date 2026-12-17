@@ -78,8 +78,10 @@ function qb(response: { data?: unknown; error?: unknown }) {
     select: chain,
     single: chain,
     update: chain,
-    then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
-      Promise.resolve(response).then(resolve, reject),
+    then: (
+      resolve: (value: unknown) => void,
+      reject: (reason: unknown) => void,
+    ) => Promise.resolve(response).then(resolve, reject),
   });
   return builder;
 }
@@ -263,10 +265,7 @@ describe("listCategoryOverview", () => {
   });
 
   it("returns an empty array when there are no categories, without an explicit userContext", async () => {
-    setup([
-      qb({ data: null, error: null }),
-      qb({ data: [], error: null }),
-    ]);
+    setup([qb({ data: null, error: null }), qb({ data: [], error: null })]);
 
     await expect(listCategoryOverview(CURRENT_MONTH)).resolves.toEqual([]);
   });
@@ -663,10 +662,7 @@ describe("getPaymentsDueData", () => {
   });
 
   it("returns empty collections and a null next due date when there is nothing due, without an explicit userContext", async () => {
-    setup([
-      qb({ data: [], error: null }),
-      qb({ data: [], error: null }),
-    ]);
+    setup([qb({ data: [], error: null }), qb({ data: [], error: null })]);
 
     const result = await getPaymentsDueData(CURRENT_MONTH);
 
@@ -697,7 +693,10 @@ describe("listGoals", () => {
   };
 
   it("returns mapped goals on success", async () => {
-    setup([qb({ data: [goalRow], error: null }), qb({ data: [], error: null })]);
+    setup([
+      qb({ data: [goalRow], error: null }),
+      qb({ data: [], error: null }),
+    ]);
 
     await expect(listGoals()).resolves.toEqual([
       {
@@ -719,7 +718,11 @@ describe("listGoals", () => {
   });
 
   it("adds linked payments (principal only when financed) and caps at the target", async () => {
-    const other = { ...goalRow, id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", target_amount: 300 };
+    const other = {
+      ...goalRow,
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      target_amount: 300,
+    };
     setup([
       qb({ data: [goalRow, other], error: null }),
       qb({
@@ -742,11 +745,16 @@ describe("listGoals", () => {
       qb({ data: [goalRow], error: null }),
       qb({ data: null, error: { message: "boom" } }),
     ]);
-    await expect(listGoals()).rejects.toThrow("Unable to load goal payments: boom");
+    await expect(listGoals()).rejects.toThrow(
+      "Unable to load goal payments: boom",
+    );
   });
 
   it("treats a null payments result as no linked payments", async () => {
-    setup([qb({ data: [goalRow], error: null }), qb({ data: null, error: null })]);
+    setup([
+      qb({ data: [goalRow], error: null }),
+      qb({ data: null, error: null }),
+    ]);
     const [goal] = await listGoals();
     expect(goal.currentAmount).toBe(250);
   });
@@ -757,9 +765,7 @@ describe("listGoals", () => {
   });
 
   it("throws for any other query error", async () => {
-    setup([
-      qb({ data: null, error: { code: "500", message: "boom" } }),
-    ]);
+    setup([qb({ data: null, error: { code: "500", message: "boom" } })]);
     await expect(listGoals()).rejects.toThrow("Unable to load goals: boom");
   });
 });
@@ -807,9 +813,9 @@ describe("getTransactionFormOptions", () => {
     const options = await getTransactionFormOptions({ userContext: ctx });
 
     expect(options.categories).toHaveLength(2);
-    expect(options.categories.find((c) => c.id === category.id)?.monthlyLimit).toBe(
-      500,
-    );
+    expect(
+      options.categories.find((c) => c.id === category.id)?.monthlyLimit,
+    ).toBe(500);
     expect(
       options.categories.find((c) => c.id === categoryNoLimit.id)?.monthlyLimit,
     ).toBe(0);
@@ -825,15 +831,18 @@ describe("getTransactionFormOptions", () => {
   });
 
   it("returns sentinel 'none' options when there are no categories or payment methods, without options", async () => {
-    setup([
-      qb({ data: [], error: null }),
-      qb({ data: [], error: null }),
-    ]);
+    setup([qb({ data: [], error: null }), qb({ data: [], error: null })]);
 
     const options = await getTransactionFormOptions();
 
     expect(options.categories).toEqual([
-      { group: "wants", id: "none", icon: "🏷️", label: "none", monthlyLimit: 0 },
+      {
+        group: "wants",
+        id: "none",
+        icon: "🏷️",
+        label: "none",
+        monthlyLimit: 0,
+      },
     ]);
     expect(options.paymentMethods).toEqual([
       { id: "none", label: "none", type: "cash" },

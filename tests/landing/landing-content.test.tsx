@@ -76,6 +76,8 @@ describe("LandingContent", () => {
     const html = renderToStaticMarkup(<LandingContent />);
     const mainTag = html.match(/<main class="[^"]*"/)?.[0];
 
-    expect(mainTag).toBe('<main class="min-h-screen bg-background text-foreground"');
+    expect(mainTag).toBe(
+      '<main class="min-h-screen bg-background text-foreground"',
+    );
   });
 });

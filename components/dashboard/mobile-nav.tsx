@@ -76,7 +76,13 @@ function MobileNavLink({
   );
 }
 
-function MoreNavLinkItem({ item, isActive, href, onTouchStart, t }: MobileNavLinkProps) {
+function MoreNavLinkItem({
+  item,
+  isActive,
+  href,
+  onTouchStart,
+  t,
+}: MobileNavLinkProps) {
   const Icon = item.icon;
   return (
     <DropdownMenuItem asChild>
@@ -104,7 +110,13 @@ interface MoreNavMenuProps {
   readonly t: (key: string) => string;
 }
 
-function MoreNavMenu({ pathname, router, searchParams, signOutAction, t }: MoreNavMenuProps) {
+function MoreNavMenu({
+  pathname,
+  router,
+  searchParams,
+  signOutAction,
+  t,
+}: MoreNavMenuProps) {
   const isMoreActive = moreNavItems.some((item) => item.href === pathname);
 
   return (
@@ -136,7 +148,9 @@ function MoreNavMenu({ pathname, router, searchParams, signOutAction, t }: MoreN
             item={item}
             isActive={pathname === item.href}
             href={withSelectedMonth(item.href, searchParams)}
-            onTouchStart={() => router.prefetch(withSelectedMonth(item.href, searchParams))}
+            onTouchStart={() =>
+              router.prefetch(withSelectedMonth(item.href, searchParams))
+            }
             t={t}
           />
         ))}

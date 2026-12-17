@@ -86,7 +86,12 @@ const financingSchema = z
   .object({
     downPayment: z.number().finite().min(0).max(1_000_000_000).default(0),
     fees: z.number().finite().min(0).max(1_000_000_000).default(0),
-    installmentAmount: z.number().finite().positive().max(1_000_000_000).optional(),
+    installmentAmount: z
+      .number()
+      .finite()
+      .positive()
+      .max(1_000_000_000)
+      .optional(),
     interestSystem: z.enum(["simple", "price", "sac"]),
     operationType: z.enum(["purchase", "loan"]),
     rate: z.number().finite().min(0).max(1000).optional(),
@@ -105,7 +110,8 @@ function getFinancingIssues(
   const issues: string[] = [];
 
   if (data.type !== "expense") issues.push("Financing requires an expense");
-  if (financing.downPayment >= data.amount) issues.push("Down payment too high");
+  if (financing.downPayment >= data.amount)
+    issues.push("Down payment too high");
   if (financing.operationType === "loan" && financing.downPayment > 0) {
     issues.push("Loans have no down payment");
   }
@@ -133,7 +139,12 @@ const createTransactionActionSchema = z
     installmentCount: z.number().int().min(1).max(120),
     notes: safeOptionalNotesSchema,
     paymentMethod: z.string().trim().min(0).max(64),
-    savingsFundedAmount: z.number().finite().min(0).max(1_000_000_000).optional(),
+    savingsFundedAmount: z
+      .number()
+      .finite()
+      .min(0)
+      .max(1_000_000_000)
+      .optional(),
     type: z.enum(["income", "expense", "saving"]),
   })
   .strict()
@@ -247,7 +258,10 @@ const advanceInstallmentsActionSchema = z
   .object({
     count: z.number().int().positive().optional(),
     scope: z.enum(["remaining", "selected_and_remaining"]).optional(),
-    targetMonth: z.string().trim().regex(/^\d{4}-\d{2}$/, "Invalid month"),
+    targetMonth: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}$/, "Invalid month"),
     transactionId: uuidSchema,
   })
   .strict();
@@ -464,7 +478,9 @@ export async function deleteInstallmentsAction(data: DeleteInstallmentsInput) {
   revalidatePath("/transactions");
 }
 
-export async function advanceInstallmentsAction(data: AdvanceInstallmentsInput) {
+export async function advanceInstallmentsAction(
+  data: AdvanceInstallmentsInput,
+) {
   const parsed = advanceInstallmentsActionSchema.parse(data);
 
   await advanceInstallments(parsed);

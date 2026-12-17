@@ -23,6 +23,7 @@ Instead, please contact the maintainer directly or open a private security advis
 ## Scope
 
 This includes:
+
 - Authentication
 - Data isolation
 - Supabase policies

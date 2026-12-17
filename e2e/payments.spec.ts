@@ -30,9 +30,7 @@ test("creates a credit card payment method and a subscription", async ({
   await page.getByRole("tab", { name: "Active Subscriptions" }).click();
   await page.getByRole("button", { name: "Add Subscription" }).click();
   const subscriptionDialog = page.getByRole("dialog");
-  await subscriptionDialog
-    .locator("#subscription-name")
-    .fill(subscriptionName);
+  await subscriptionDialog.locator("#subscription-name").fill(subscriptionName);
   await subscriptionDialog
     .locator("#subscription-amount")
     .pressSequentially("2990");

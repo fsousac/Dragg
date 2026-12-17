@@ -132,7 +132,10 @@ function DailyExpensesAreaChart({
 }: DailyExpensesAreaChartProps) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+      <AreaChart
+        data={chartData}
+        margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+      >
         <DailyExpensesGradientDef />
 
         <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
@@ -158,7 +161,10 @@ function DailyExpensesAreaChart({
 
         <Tooltip
           cursor={{ strokeDasharray: "3 3" }}
-          formatter={(value) => [formatCurrency(Number(value), locale, currency), "Spent"]}
+          formatter={(value) => [
+            formatCurrency(Number(value), locale, currency),
+            "Spent",
+          ]}
           labelFormatter={(label) => `Day ${label}`}
           contentStyle={DAILY_EXPENSES_TOOLTIP_CONTENT_STYLE}
         />

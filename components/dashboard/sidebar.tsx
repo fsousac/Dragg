@@ -272,7 +272,14 @@ function useActivePillRefs(pathname: string) {
     const ul = ulRef.current;
     const pill = pillRef.current;
     if (!ul || !pill) return;
-    syncPillPosition({ pathname, linkRefs: linkRefs.current, ul, pill, pillReady, setPillReady });
+    syncPillPosition({
+      pathname,
+      linkRefs: linkRefs.current,
+      ul,
+      pill,
+      pillReady,
+      setPillReady,
+    });
   }, [pathname, pillReady]);
 
   return { ulRef, pillRef, linkRefs };

@@ -100,7 +100,11 @@ const categories: TransactionFormCategory[] = [
 ];
 
 const paymentMethods: TransactionFormPaymentMethod[] = [
-  { id: "pm-1", label: "transaction.paymentMethods.creditCard", type: "credit_card" },
+  {
+    id: "pm-1",
+    label: "transaction.paymentMethods.creditCard",
+    type: "credit_card",
+  },
 ];
 
 function makeTransaction(
@@ -201,7 +205,12 @@ function renderScreen(overrides: Partial<ScreenProps> = {}) {
       nextInvoiceTransactions={[]}
       paymentMethods={paymentMethods}
       previewInstallmentPrepaymentAction={() =>
-        Promise.resolve({ count: 0, installments: [], targetMonth: "2026-07", totalAmount: 0 })
+        Promise.resolve({
+          count: 0,
+          installments: [],
+          targetMonth: "2026-07",
+          totalAmount: 0,
+        })
       }
       showNextInvoice={false}
       showPrevious={false}
@@ -215,9 +224,7 @@ function renderScreen(overrides: Partial<ScreenProps> = {}) {
 describe("TransactionsScreen list rendering", () => {
   it("renders summary chips and all in-month transactions, excluding out-of-month invoice purchases", () => {
     const { container } = renderScreen();
-    const summaryChips = within(
-      container.querySelector(".grid.grid-cols-2")!,
-    );
+    const summaryChips = within(container.querySelector(".grid.grid-cols-2")!);
 
     expect(screen.getByText("Total Income")).toBeInTheDocument();
     expect(summaryChips.getByText("$2500.00")).toBeInTheDocument();
@@ -249,7 +256,8 @@ describe("TransactionsScreen list rendering", () => {
     expect(screen.queryByText("Grocery Store")).not.toBeInTheDocument();
     expect(screen.getByText("1 Transactions")).toBeInTheDocument();
 
-    const clearInlineButton = searchInput.parentElement?.querySelector("button");
+    const clearInlineButton =
+      searchInput.parentElement?.querySelector("button");
     expect(clearInlineButton).toBeTruthy();
     await user.click(clearInlineButton!);
 
@@ -385,7 +393,12 @@ describe("TransactionsScreen list rendering", () => {
         nextInvoiceTransactions={[]}
         paymentMethods={paymentMethods}
         previewInstallmentPrepaymentAction={() =>
-          Promise.resolve({ count: 0, installments: [], targetMonth: "2026-07", totalAmount: 0 })
+          Promise.resolve({
+            count: 0,
+            installments: [],
+            targetMonth: "2026-07",
+            totalAmount: 0,
+          })
         }
         showNextInvoice={false}
         showPrevious

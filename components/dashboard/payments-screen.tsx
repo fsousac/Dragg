@@ -1399,7 +1399,7 @@ function useDueStatusHelpers({
     status === "next" ? t("common.next") : t("common.planned");
   const getDueStatusStyle = (status: "planned" | "next") =>
     status === "next"
-      ? "bg-yellow text-black"
+      ? "bg-warning text-accent-dark"
       : "bg-muted text-muted-foreground";
   const shouldShowDueBadge = (dateValue: string) => dateValue > today;
   const formatInvoicePurchaseCount = (count: number) =>
@@ -1729,7 +1729,9 @@ function SubscriptionDueBadge({
     <Badge
       variant="secondary"
       className={
-        status === "paused" ? "bg-yellow text-black" : getDueStatusStyle(status)
+        status === "paused"
+          ? "bg-warning text-accent-dark"
+          : getDueStatusStyle(status)
       }
     >
       {status === "paused" ? t("common.paused") : getDueStatusLabel(status)}

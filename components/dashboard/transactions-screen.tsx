@@ -284,7 +284,9 @@ function canEditAdvanced(transaction: Transaction) {
 // A financed row is edited as the whole operation it belongs to.
 function getFinancedFormState(
   base: EditableTransaction,
-  breakdown: NonNullable<Awaited<ReturnType<typeof getFinancingBreakdownAction>>>,
+  breakdown: NonNullable<
+    Awaited<ReturnType<typeof getFinancingBreakdownAction>>
+  >,
 ): EditableTransaction {
   return {
     ...base,

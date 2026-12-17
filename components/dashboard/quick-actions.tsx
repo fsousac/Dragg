@@ -25,7 +25,8 @@ const actions = [
     nameKey: "dashboard.quickActions.addCategory",
     href: "/categories",
     icon: Folder,
-    color: "bg-[#0369A1]/10 text-[#0369A1] hover:bg-[#0369A1]/20 dark:bg-[#38BDF8]/10 dark:text-[#38BDF8] dark:hover:bg-[#38BDF8]/20",
+    color:
+      "bg-[#0369A1]/10 text-[#0369A1] hover:bg-[#0369A1]/20 dark:bg-[#38BDF8]/10 dark:text-[#38BDF8] dark:hover:bg-[#38BDF8]/20",
   },
   {
     nameKey: "dashboard.quickActions.addGoal",

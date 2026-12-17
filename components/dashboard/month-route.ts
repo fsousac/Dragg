@@ -9,11 +9,9 @@ export function getCurrentMonthValue() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-export function withSelectedMonth(
-  href: string,
-  searchParams: URLSearchParams,
-) {
-  const month = getMonthFromSearchParams(searchParams) ?? getCurrentMonthValue();
+export function withSelectedMonth(href: string, searchParams: URLSearchParams) {
+  const month =
+    getMonthFromSearchParams(searchParams) ?? getCurrentMonthValue();
 
   const [pathname, query = ""] = href.split("?");
   const nextSearchParams = new URLSearchParams(query);

@@ -284,7 +284,11 @@ function RegionalSettingsCard({
       description={t("screen.settings.regionalDescription")}
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <CurrencySelectField currency={currency} setCurrency={setCurrency} t={t} />
+        <CurrencySelectField
+          currency={currency}
+          setCurrency={setCurrency}
+          t={t}
+        />
         <LanguageSelectField locale={locale} setLocale={setLocale} t={t} />
       </div>
     </SettingsCard>

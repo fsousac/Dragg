@@ -30,9 +30,7 @@ test("creates a credit card payment method and uses it in a transaction", async 
   await methodDialog
     .locator("#new-payment-method-limit")
     .pressSequentially("500000");
-  await methodDialog
-    .locator("#new-payment-method-closing-day")
-    .fill(cycleDay);
+  await methodDialog.locator("#new-payment-method-closing-day").fill(cycleDay);
   await methodDialog.locator("#new-payment-method-due-day").fill(cycleDay);
   await methodDialog
     .getByRole("button", { name: "Add payment method" })
@@ -66,6 +64,8 @@ test("creates a credit card payment method and uses it in a transaction", async 
 
   await txDialog.getByRole("button", { name: "Save transaction" }).click();
 
-  await expect(page.getByText("Transaction recorded successfully!")).toBeVisible();
+  await expect(
+    page.getByText("Transaction recorded successfully!"),
+  ).toBeVisible();
   await expect(page.getByText(description, { exact: true })).toBeVisible();
 });

@@ -3,7 +3,10 @@ import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runBackfill } from "../../scripts/backfill-encrypt-fields";
-import { encryptDescription, encryptField } from "../../lib/crypto/field-encryption";
+import {
+  encryptDescription,
+  encryptField,
+} from "../../lib/crypto/field-encryption";
 
 process.env.FIELD_ENCRYPTION_KEY = randomBytes(32).toString("base64");
 
@@ -122,10 +125,7 @@ describe("runBackfill", () => {
   });
 
   it("handles null profile name/email without treating them as needing encryption", async () => {
-    const supabase = makeSupabase(
-      [{ id: "p1", name: null, email: null }],
-      [],
-    );
+    const supabase = makeSupabase([{ id: "p1", name: null, email: null }], []);
 
     const result = await runBackfill(supabase as never);
 

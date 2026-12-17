@@ -132,9 +132,7 @@ describe("budget calculations", () => {
       { amount: -999, group: "needs" as const, date: futureDate },
     ];
 
-    const actualTransactions = allTransactions.filter(
-      (t) => t.date <= today,
-    );
+    const actualTransactions = allTransactions.filter((t) => t.date <= today);
     const actualByGroup = sumBudgetUsageByGroup(actualTransactions);
     const budgetData = calculateBudgetData(2000, actualByGroup);
 
@@ -155,9 +153,7 @@ describe("budget calculations", () => {
       { amount: -999, group: "needs" as const, date: futureDate },
     ];
 
-    const actualTransactions = allTransactions.filter(
-      (t) => t.date <= today,
-    );
+    const actualTransactions = allTransactions.filter((t) => t.date <= today);
     const plannedTransactions = allTransactions;
 
     const actualByGroup = sumBudgetUsageByGroup(actualTransactions);

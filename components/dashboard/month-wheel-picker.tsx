@@ -285,7 +285,14 @@ function useWheelPointerUp({
     if (Math.abs(velocity) < 0.6) {
       settle();
     } else {
-      runInertia({ el, initialVelocity: velocity, max, clamp, setCenter, onSettle: settle });
+      runInertia({
+        el,
+        initialVelocity: velocity,
+        max,
+        clamp,
+        setCenter,
+        onSettle: settle,
+      });
     }
   }
 
@@ -296,8 +303,17 @@ function Wheel({ items, index, align, onCommit }: WheelProps) {
   const state = useWheelState({ items, index });
   const { ref, center } = state;
   const { onPointerDown, onPointerMove } = useWheelDragCapture(state);
-  const { snap, handleScroll, handleClick } = useWheelSnapAndClick({ state, items, onCommit });
-  const { onPointerUp } = useWheelPointerUp({ state, items, snap, handleClick });
+  const { snap, handleScroll, handleClick } = useWheelSnapAndClick({
+    state,
+    items,
+    onCommit,
+  });
+  const { onPointerUp } = useWheelPointerUp({
+    state,
+    items,
+    snap,
+    handleClick,
+  });
 
   return (
     <div
@@ -411,7 +427,14 @@ function useMonthWheelPickerState({
     setLocalYear(years[i]);
   }
 
-  return { years, localMonth, setLocalMonth, localYear, localYearIdx, handleYearCommit };
+  return {
+    years,
+    localMonth,
+    setLocalMonth,
+    localYear,
+    localYearIdx,
+    handleYearCommit,
+  };
 }
 
 export function MonthWheelPicker({
@@ -422,8 +445,14 @@ export function MonthWheelPicker({
 }: MonthWheelPickerProps) {
   const { locale, t } = useI18n();
   const months = monthNames(locale);
-  const { years, localMonth, setLocalMonth, localYear, localYearIdx, handleYearCommit } =
-    useMonthWheelPickerState({ month, year });
+  const {
+    years,
+    localMonth,
+    setLocalMonth,
+    localYear,
+    localYearIdx,
+    handleYearCommit,
+  } = useMonthWheelPickerState({ month, year });
 
   function handleConfirm() {
     onChange(localMonth, localYear);

@@ -157,7 +157,9 @@ function DesktopGreeting({
       <h1 className="text-2xl font-bold text-foreground">
         <LocalTimeGreeting />, {userName} 👋
       </h1>
-      <p className="text-sm text-muted-foreground mt-1">{t("dashboard.headerDescription")}</p>
+      <p className="text-sm text-muted-foreground mt-1">
+        {t("dashboard.headerDescription")}
+      </p>
     </div>
   );
 }
@@ -176,7 +178,12 @@ function DesktopSettingsAvatarLink({
   readonly initials: string;
 }) {
   return (
-    <Link href={settingsHref} prefetch onMouseEnter={prefetchSettings} onFocus={prefetchSettings}>
+    <Link
+      href={settingsHref}
+      prefetch
+      onMouseEnter={prefetchSettings}
+      onFocus={prefetchSettings}
+    >
       <HeaderAvatar
         userAvatarUrl={userAvatarUrl}
         userName={userName}
@@ -348,7 +355,9 @@ function useSelectedMonthNavigation({
   locale: string;
 }) {
   const monthParam = searchParams.get("month");
-  const selectedMonth = isMonthValue(monthParam) ? monthParam! : getCurrentMonthValue();
+  const selectedMonth = isMonthValue(monthParam)
+    ? monthParam!
+    : getCurrentMonthValue();
   const [selYear, selMonthIdx] = selectedMonth.split("-").map(Number);
   const selectedMonthZeroBased = selMonthIdx - 1;
 
@@ -365,7 +374,12 @@ function useSelectedMonthNavigation({
     ),
   );
 
-  return { selYear, selectedMonthZeroBased, selectedMonthLabel, updateSelectedMonth };
+  return {
+    selYear,
+    selectedMonthZeroBased,
+    selectedMonthLabel,
+    updateSelectedMonth,
+  };
 }
 
 export function Header({
@@ -381,9 +395,18 @@ export function Header({
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerAnchorRef = useRef<HTMLDivElement>(null);
   const mobilePickerAnchorRef = useRef<HTMLDivElement>(null);
-  useMonthPickerOutsideClick({ pickerOpen, setPickerOpen, pickerAnchorRef, mobilePickerAnchorRef });
+  useMonthPickerOutsideClick({
+    pickerOpen,
+    setPickerOpen,
+    pickerAnchorRef,
+    mobilePickerAnchorRef,
+  });
 
-  const monthPicker = { pickerOpen, setPickerOpen, ...useSelectedMonthNavigation({ searchParams, pathname, router, locale }) };
+  const monthPicker = {
+    pickerOpen,
+    setPickerOpen,
+    ...useSelectedMonthNavigation({ searchParams, pathname, router, locale }),
+  };
 
   const settingsHref = withSelectedMonth("/settings", searchParams);
   const prefetchSettings = () => router.prefetch(settingsHref);

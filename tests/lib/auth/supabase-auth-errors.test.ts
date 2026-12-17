@@ -32,15 +32,12 @@ describe("mapSupabaseAuthError", () => {
 
   it("maps redirect validation failures", () => {
     expect(
-      mapSupabaseAuthError(
-        { message: "redirect_to is not allowed" },
-        "signUp",
-      ),
+      mapSupabaseAuthError({ message: "redirect_to is not allowed" }, "signUp"),
     ).toBe("auth.redirectNotAllowed");
 
-    expect(
-      mapSupabaseAuthError({ code: "validation_failed" }, "signUp"),
-    ).toBe("auth.redirectNotAllowed");
+    expect(mapSupabaseAuthError({ code: "validation_failed" }, "signUp")).toBe(
+      "auth.redirectNotAllowed",
+    );
   });
 
   it("maps provider and rate limit failures", () => {

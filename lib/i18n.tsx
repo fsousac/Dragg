@@ -341,7 +341,8 @@ const messages = {
     "debts.summary.interestPaid": "Interest paid so far",
     "debts.summary.principal": "Principal",
     "debts.summary.interest": "Interest",
-    "debts.summary.split": "Of what is still owed, {principal} is principal and {interest} is interest.",
+    "debts.summary.split":
+      "Of what is still owed, {principal} is principal and {interest} is interest.",
     "debts.card.installments": "{paid} of {total} installments paid",
     "debts.card.next": "Next installment",
     "debts.card.interestLeft": "Interest left",
@@ -353,20 +354,26 @@ const messages = {
     "debts.amortize.effectLabel": "What the amortization changes",
     "debts.amortize.reduceInstallment": "Smaller installments",
     "debts.amortize.reduceTerm": "Shorter term",
-    "debts.amortize.reduceInstallmentHint": "Keeps the term and lowers each remaining installment. Eases your monthly budget but saves less interest.",
-    "debts.amortize.reduceTermHint": "Keeps the installment value and drops the last ones. Saves the most interest overall.",
-    "debts.amortize.belowInterest": "The amount must be higher than the interest accrued so far ({interest}).",
+    "debts.amortize.reduceInstallmentHint":
+      "Keeps the term and lowers each remaining installment. Eases your monthly budget but saves less interest.",
+    "debts.amortize.reduceTermHint":
+      "Keeps the installment value and drops the last ones. Saves the most interest overall.",
+    "debts.amortize.belowInterest":
+      "The amount must be higher than the interest accrued so far ({interest}).",
     "debts.amortize.payWith": "Pay with",
     "debts.amortize.confirm": "Amortize",
-    "debts.amortize.exceedsDebt": "The amount is higher than the payoff amount.",
-    "debts.amortize.exceedsSavings": "The amount is higher than the savings available to use.",
+    "debts.amortize.exceedsDebt":
+      "The amount is higher than the payoff amount.",
+    "debts.amortize.exceedsSavings":
+      "The amount is higher than the savings available to use.",
     "debts.amortize.error": "Could not amortize this debt. Try again.",
     "debts.amortize.rowDescription": "{name} (amortization)",
     "debts.operation.purchase": "Purchase",
     "debts.operation.loan": "Loan",
     "debts.settled": "Paid off ({count})",
     "debts.emptyTitle": "No debts with interest",
-    "debts.emptyDescription": "Record a financed purchase or a loan to track what is left to pay and how much of it is interest.",
+    "debts.emptyDescription":
+      "Record a financed purchase or a loan to track what is left to pay and how much of it is interest.",
     "nav.reports": "Reports",
     "nav.settings": "Settings",
     "nav.transactions": "Transactions",
@@ -627,7 +634,8 @@ const messages = {
     "transaction.descriptionPlaceholder": "E.g., grocery store, fuel...",
     "transaction.installmentFrequency": "Installment",
     "transaction.installmentOption.full": "Lump sum",
-    "transaction.installmentUnavailable": "Available for credit card or boleto, or with interest in the advanced options.",
+    "transaction.installmentUnavailable":
+      "Available for credit card or boleto, or with interest in the advanced options.",
     "transaction.installments": "Installments",
     "transaction.installmentsLabel": "Split in installments",
     "transaction.installmentCount": "Number of installments",
@@ -638,22 +646,27 @@ const messages = {
     "transaction.advanced.fundingSplit": "Balance + savings",
     "transaction.advanced.splitLabel": "How much comes from savings",
     "transaction.advanced.perInstallment": "per installment",
-    "transaction.advanced.savedTotalHint": "Available to use (excludes future installments already covered by savings)",
+    "transaction.advanced.savedTotalHint":
+      "Available to use (excludes future installments already covered by savings)",
     "transaction.advanced.goal": "Apply to a goal",
     "transaction.advanced.goalNone": "No goal",
     "transaction.advanced.interestToggle": "With interest / financing",
     "transaction.advanced.operation": "Operation",
     "transaction.advanced.operationPurchase": "Purchase / financing",
     "transaction.advanced.operationLoan": "Loan",
-    "transaction.advanced.useInstallmentInstead": "Don't know the rate? Enter the installment amount",
+    "transaction.advanced.useInstallmentInstead":
+      "Don't know the rate? Enter the installment amount",
     "transaction.advanced.useRateInstead": "Enter the interest rate instead",
     "transaction.advanced.system": "Amortization system",
     "transaction.advanced.systemSimple": "Simple interest",
     "transaction.advanced.systemPrice": "Price",
     "transaction.advanced.systemSac": "SAC",
-    "transaction.advanced.systemSimpleHint": "Equal installments; interest only on the original amount.",
-    "transaction.advanced.systemPriceHint": "Equal installments. The most common for financing and loans.",
-    "transaction.advanced.systemSacHint": "Installments start higher and shrink every month.",
+    "transaction.advanced.systemSimpleHint":
+      "Equal installments; interest only on the original amount.",
+    "transaction.advanced.systemPriceHint":
+      "Equal installments. The most common for financing and loans.",
+    "transaction.advanced.systemSacHint":
+      "Installments start higher and shrink every month.",
     "transaction.advanced.rate": "Interest rate (%)",
     "transaction.advanced.ratePeriod": "Rate period",
     "transaction.advanced.ratePeriodMonthly": "Monthly",
@@ -661,7 +674,8 @@ const messages = {
     "transaction.advanced.installmentAmount": "Amount of each installment",
     "transaction.advanced.downPayment": "Down payment",
     "transaction.advanced.fees": "Upfront fees",
-    "transaction.advanced.feesHint": "Charged once when the contract is signed and added to the financed amount.",
+    "transaction.advanced.feesHint":
+      "Charged once when the contract is signed and added to the financed amount.",
     "transaction.advanced.firstPayment": "First installment",
     "transaction.advanced.lastPayment": "Last installment",
     "transaction.advanced.totalInterest": "Total interest",
@@ -669,7 +683,8 @@ const messages = {
     "transaction.advanced.cet": "CET",
     "transaction.advanced.impliedRate": "Implied rate",
     "transaction.advanced.previewError": "Check the financing values.",
-    "transaction.advanced.balanceAlert": "This month's available balance is lower than the part paid from balance. The difference will be covered by your saved total when the month closes.",
+    "transaction.advanced.balanceAlert":
+      "This month's available balance is lower than the part paid from balance. The difference will be covered by your saved total when the month closes.",
     "transaction.advanced.perMonth": "p.m.",
     "transaction.advanced.perYear": "p.y.",
     "financing.title": "Financing",
@@ -1089,7 +1104,8 @@ const messages = {
     "debts.summary.interestPaid": "Juros já pagos",
     "debts.summary.principal": "Principal",
     "debts.summary.interest": "Juros",
-    "debts.summary.split": "Do que falta pagar, {principal} é principal e {interest} são juros.",
+    "debts.summary.split":
+      "Do que falta pagar, {principal} é principal e {interest} são juros.",
     "debts.card.installments": "{paid} de {total} parcelas pagas",
     "debts.card.next": "Próxima parcela",
     "debts.card.interestLeft": "Juros restantes",
@@ -1101,20 +1117,26 @@ const messages = {
     "debts.amortize.effectLabel": "O que a amortização altera",
     "debts.amortize.reduceInstallment": "Parcelas menores",
     "debts.amortize.reduceTerm": "Prazo menor",
-    "debts.amortize.reduceInstallmentHint": "Mantém o prazo e reduz o valor de cada parcela restante. Alivia o orçamento mensal, mas economiza menos juros.",
-    "debts.amortize.reduceTermHint": "Mantém o valor da parcela e elimina as últimas. É a opção que mais economiza juros no total.",
-    "debts.amortize.belowInterest": "O valor deve ser maior que os juros acumulados até agora ({interest}).",
+    "debts.amortize.reduceInstallmentHint":
+      "Mantém o prazo e reduz o valor de cada parcela restante. Alivia o orçamento mensal, mas economiza menos juros.",
+    "debts.amortize.reduceTermHint":
+      "Mantém o valor da parcela e elimina as últimas. É a opção que mais economiza juros no total.",
+    "debts.amortize.belowInterest":
+      "O valor deve ser maior que os juros acumulados até agora ({interest}).",
     "debts.amortize.payWith": "Pagar com",
     "debts.amortize.confirm": "Amortizar",
     "debts.amortize.exceedsDebt": "O valor é maior que o valor de quitação.",
-    "debts.amortize.exceedsSavings": "O valor é maior que o guardado disponível para uso.",
-    "debts.amortize.error": "Não foi possível amortizar esta dívida. Tente novamente.",
+    "debts.amortize.exceedsSavings":
+      "O valor é maior que o guardado disponível para uso.",
+    "debts.amortize.error":
+      "Não foi possível amortizar esta dívida. Tente novamente.",
     "debts.amortize.rowDescription": "{name} (amortização)",
     "debts.operation.purchase": "Compra",
     "debts.operation.loan": "Empréstimo",
     "debts.settled": "Quitadas ({count})",
     "debts.emptyTitle": "Nenhuma dívida com juros",
-    "debts.emptyDescription": "Registre uma compra financiada ou um empréstimo para acompanhar quanto falta pagar e quanto disso são juros.",
+    "debts.emptyDescription":
+      "Registre uma compra financiada ou um empréstimo para acompanhar quanto falta pagar e quanto disso são juros.",
     "nav.reports": "Relatórios",
     "nav.settings": "Configurações",
     "nav.transactions": "Transações",
@@ -1388,7 +1410,8 @@ const messages = {
     "transaction.descriptionPlaceholder": "Ex.: mercado, combustível...",
     "transaction.installmentFrequency": "Parcelamento",
     "transaction.installmentOption.full": "À vista",
-    "transaction.installmentUnavailable": "Disponível no cartão de crédito ou boleto, ou com juros nas opções avançadas.",
+    "transaction.installmentUnavailable":
+      "Disponível no cartão de crédito ou boleto, ou com juros nas opções avançadas.",
     "transaction.installments": "Parcelado",
     "transaction.installmentsLabel": "Parcelar em parcelas",
     "transaction.installmentCount": "Número de parcelas",
@@ -1399,22 +1422,27 @@ const messages = {
     "transaction.advanced.fundingSplit": "Saldo atual + guardado",
     "transaction.advanced.splitLabel": "Quanto sai do guardado",
     "transaction.advanced.perInstallment": "por parcela",
-    "transaction.advanced.savedTotalHint": "Disponível para usar (sem as parcelas futuras já cobertas pelo guardado)",
+    "transaction.advanced.savedTotalHint":
+      "Disponível para usar (sem as parcelas futuras já cobertas pelo guardado)",
     "transaction.advanced.goal": "Aplicar em uma meta",
     "transaction.advanced.goalNone": "Nenhuma meta",
     "transaction.advanced.interestToggle": "Com juros / financiamento",
     "transaction.advanced.operation": "Operação",
     "transaction.advanced.operationPurchase": "Compra / financiamento",
     "transaction.advanced.operationLoan": "Empréstimo",
-    "transaction.advanced.useInstallmentInstead": "Não sabe a taxa? Informe o valor da parcela",
+    "transaction.advanced.useInstallmentInstead":
+      "Não sabe a taxa? Informe o valor da parcela",
     "transaction.advanced.useRateInstead": "Informar a taxa de juros",
     "transaction.advanced.system": "Sistema de amortização",
     "transaction.advanced.systemSimple": "Juros simples",
     "transaction.advanced.systemPrice": "Price",
     "transaction.advanced.systemSac": "SAC",
-    "transaction.advanced.systemSimpleHint": "Parcelas iguais; juros só sobre o valor original.",
-    "transaction.advanced.systemPriceHint": "Parcelas iguais. O mais comum em financiamentos e empréstimos.",
-    "transaction.advanced.systemSacHint": "Parcelas começam maiores e diminuem a cada mês.",
+    "transaction.advanced.systemSimpleHint":
+      "Parcelas iguais; juros só sobre o valor original.",
+    "transaction.advanced.systemPriceHint":
+      "Parcelas iguais. O mais comum em financiamentos e empréstimos.",
+    "transaction.advanced.systemSacHint":
+      "Parcelas começam maiores e diminuem a cada mês.",
     "transaction.advanced.rate": "Taxa de juros (%)",
     "transaction.advanced.ratePeriod": "Período da taxa",
     "transaction.advanced.ratePeriodMonthly": "Ao mês",
@@ -1422,7 +1450,8 @@ const messages = {
     "transaction.advanced.installmentAmount": "Valor de cada parcela",
     "transaction.advanced.downPayment": "Entrada",
     "transaction.advanced.fees": "Tarifas na contratação",
-    "transaction.advanced.feesHint": "Cobradas uma única vez na assinatura do contrato e somadas ao valor financiado.",
+    "transaction.advanced.feesHint":
+      "Cobradas uma única vez na assinatura do contrato e somadas ao valor financiado.",
     "transaction.advanced.firstPayment": "Primeira parcela",
     "transaction.advanced.lastPayment": "Última parcela",
     "transaction.advanced.totalInterest": "Total de juros",
@@ -1430,7 +1459,8 @@ const messages = {
     "transaction.advanced.cet": "CET",
     "transaction.advanced.impliedRate": "Taxa implícita",
     "transaction.advanced.previewError": "Revise os valores do financiamento.",
-    "transaction.advanced.balanceAlert": "O saldo disponível do mês é menor que a parte paga pelo saldo. A diferença será coberta pelo total guardado no fechamento do mês.",
+    "transaction.advanced.balanceAlert":
+      "O saldo disponível do mês é menor que a parte paga pelo saldo. A diferença será coberta pelo total guardado no fechamento do mês.",
     "transaction.advanced.perMonth": "a.m.",
     "transaction.advanced.perYear": "a.a.",
     "financing.title": "Financiamento",

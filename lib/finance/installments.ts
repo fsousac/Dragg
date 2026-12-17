@@ -8,14 +8,9 @@ export type TransactionLike = {
   installmentTotal?: number | null;
 };
 
-export type InstallmentDeleteScope =
-  | "single"
-  | "this_and_following"
-  | "all";
+export type InstallmentDeleteScope = "single" | "this_and_following" | "all";
 
-export type InstallmentPrepaymentScope =
-  | "remaining"
-  | "selected_and_remaining";
+export type InstallmentPrepaymentScope = "remaining" | "selected_and_remaining";
 
 export type InstallmentMetadata = {
   installmentGroupId: string | null;
@@ -35,7 +30,8 @@ export function isInstallmentTransaction(
     transaction.installmentGroupId.trim().length > 0 &&
     hasValidInstallmentNumber(transaction.installmentNumber) &&
     hasValidInstallmentNumber(transaction.installmentTotal) &&
-    Number(transaction.installmentNumber) <= Number(transaction.installmentTotal)
+    Number(transaction.installmentNumber) <=
+      Number(transaction.installmentTotal)
   );
 }
 

@@ -1,11 +1,11 @@
-"use client"
+"use client";
 
-import type { ReactNode } from "react"
+import type { ReactNode } from "react";
 
 interface PageHeaderProps {
-  actions?: ReactNode
-  description: string
-  title: string
+  actions?: ReactNode;
+  description: string;
+  title: string;
 }
 
 export function PageHeader({ actions, description, title }: PageHeaderProps) {
@@ -17,6 +17,5 @@ export function PageHeader({ actions, description, title }: PageHeaderProps) {
       </div>
       {actions}
     </div>
-  )
+  );
 }
-

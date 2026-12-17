@@ -72,26 +72,24 @@ function PillBadge() {
 
 export default function Image() {
   return new ImageResponse(
-    (
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-start",
-          justifyContent: "center",
-          width: "100%",
-          height: "100%",
-          backgroundColor: "#0B0D0E",
-          padding: "80px",
-          position: "relative",
-        }}
-      >
-        <GradientOverlay />
-        <Wordmark />
-        <Tagline />
-        <PillBadge />
-      </div>
-    ),
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        justifyContent: "center",
+        width: "100%",
+        height: "100%",
+        backgroundColor: "#0B0D0E",
+        padding: "80px",
+        position: "relative",
+      }}
+    >
+      <GradientOverlay />
+      <Wordmark />
+      <Tagline />
+      <PillBadge />
+    </div>,
     { ...size },
   );
 }

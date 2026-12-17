@@ -15,7 +15,9 @@ test("creates, edits, and deletes a transaction", async ({ page }) => {
   await addDialog.getByRole("button", { name: "Cash", exact: true }).click();
   await addDialog.getByRole("button", { name: "Save transaction" }).click();
 
-  await expect(page.getByText("Transaction recorded successfully!")).toBeVisible();
+  await expect(
+    page.getByText("Transaction recorded successfully!"),
+  ).toBeVisible();
   await expect(page.getByText(description, { exact: true })).toBeVisible();
 
   // Edit
@@ -27,7 +29,9 @@ test("creates, edits, and deletes a transaction", async ({ page }) => {
   await expect(
     page.getByText("Transaction updated successfully."),
   ).toBeVisible();
-  await expect(page.getByText(updatedDescription, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(updatedDescription, { exact: true }),
+  ).toBeVisible();
 
   // Delete
   const rowButton = page.getByRole("button", { name: updatedDescription });
@@ -41,5 +45,7 @@ test("creates, edits, and deletes a transaction", async ({ page }) => {
   await expect(
     page.getByText("Transaction deleted successfully."),
   ).toBeVisible();
-  await expect(page.getByText(updatedDescription, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(updatedDescription, { exact: true })).toHaveCount(
+    0,
+  );
 });

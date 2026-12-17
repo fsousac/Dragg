@@ -77,6 +77,6 @@ The database schema includes a `privacy_requests` table designed to support acce
 
 ## Policy version history
 
-| Version | Date | Change |
-|---|---|---|
+| Version     | Date       | Change                                                                                    |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------- |
 | 0.1.0-draft | 2026-07-18 | Initial draft, pending maintainer review, created alongside the sign-up consent checkbox. |

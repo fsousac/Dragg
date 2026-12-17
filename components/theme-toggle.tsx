@@ -31,7 +31,7 @@ export function ThemeToggle() {
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       {resolvedTheme === "dark" ? (
-        <Sun className="h-5 w-5 text-yellow transition-transform" />
+        <Sun className="h-5 w-5 text-warning transition-transform" />
       ) : (
         <Moon className="h-5 w-5 text-primary transition-transform" />
       )}

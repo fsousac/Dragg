@@ -23,7 +23,8 @@ type AmortizeDebtDialogProps = {
   readonly onSubmit: (data: AmortizeDebtInput) => Promise<void>;
 };
 
-const LABEL_CLASS = "mb-1.5 block text-xs font-medium uppercase tracking-wide text-foreground/70";
+const LABEL_CLASS =
+  "mb-1.5 block text-xs font-medium uppercase tracking-wide text-foreground/70";
 
 function SourceChoice({
   source,
@@ -51,14 +52,19 @@ function SourceChoice({
       {source === "savings" ? (
         <p className="mt-2 text-xs text-muted-foreground">
           {t("transaction.advanced.savedTotalHint")}:{" "}
-          <span className="tabular-nums">{formatCurrency(availableSavings)}</span>
+          <span className="tabular-nums">
+            {formatCurrency(availableSavings)}
+          </span>
         </p>
       ) : null}
     </div>
   );
 }
 
-function useSubmit({ onSubmit, onClose }: Pick<AmortizeDebtDialogProps, "onSubmit" | "onClose">) {
+function useSubmit({
+  onSubmit,
+  onClose,
+}: Pick<AmortizeDebtDialogProps, "onSubmit" | "onClose">) {
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -96,9 +102,13 @@ function getAmountIssue({
 }) {
   if (amount > debt.payoff) return t("debts.amortize.exceedsDebt");
   if (amount > 0 && amount <= debt.accruedInterest) {
-    return t("debts.amortize.belowInterest").replace("{interest}", formatCurrency(debt.accruedInterest));
+    return t("debts.amortize.belowInterest").replace(
+      "{interest}",
+      formatCurrency(debt.accruedInterest),
+    );
   }
-  if (source === "savings" && amount > availableSavings) return t("debts.amortize.exceedsSavings");
+  if (source === "savings" && amount > availableSavings)
+    return t("debts.amortize.exceedsSavings");
   return null;
 }
 
@@ -113,14 +123,35 @@ function AmortizeForm({
   const [source, setSource] = useState<AmortizeDebtInput["source"]>("savings");
   const [mode, setMode] = useState<AmortizeDebtInput["mode"]>("installment");
   const { error, isSaving, submit } = useSubmit({ onSubmit, onClose });
-  const validation = getAmountIssue({ amount, debt, source, availableSavings, t, formatCurrency });
-  const description = t("debts.amortize.rowDescription").replace("{name}", debt.description);
+  const validation = getAmountIssue({
+    amount,
+    debt,
+    source,
+    availableSavings,
+    t,
+    formatCurrency,
+  });
+  const description = t("debts.amortize.rowDescription").replace(
+    "{name}",
+    debt.description,
+  );
 
   return (
     <div className="space-y-5">
-      <CurrencyInput id="amortize-amount" label={t("debts.amortize.amount")} value={amount} onValueChange={setAmount} />
-      <p className="text-xs text-muted-foreground">{t("debts.amortize.payoff")}: {formatCurrency(debt.payoff)}</p>
-      <SourceChoice source={source} onChange={setSource} availableSavings={availableSavings} />
+      <CurrencyInput
+        id="amortize-amount"
+        label={t("debts.amortize.amount")}
+        value={amount}
+        onValueChange={setAmount}
+      />
+      <p className="text-xs text-muted-foreground">
+        {t("debts.amortize.payoff")}: {formatCurrency(debt.payoff)}
+      </p>
+      <SourceChoice
+        source={source}
+        onChange={setSource}
+        availableSavings={availableSavings}
+      />
       <ChoiceChips
         label={t("debts.amortize.effectLabel")}
         labelClassName={LABEL_CLASS}
@@ -132,7 +163,11 @@ function AmortizeForm({
             label: t("debts.amortize.reduceInstallment"),
             hint: t("debts.amortize.reduceInstallmentHint"),
           },
-          { value: "term", label: t("debts.amortize.reduceTerm"), hint: t("debts.amortize.reduceTermHint") },
+          {
+            value: "term",
+            label: t("debts.amortize.reduceTerm"),
+            hint: t("debts.amortize.reduceTermHint"),
+          },
         ]}
       />
       {validation || error ? (
@@ -143,7 +178,9 @@ function AmortizeForm({
       <Button
         className="w-full"
         disabled={amount <= 0 || validation !== null || isSaving}
-        onClick={() => submit({ planId: debt.planId, amount, source, mode, description })}
+        onClick={() =>
+          submit({ planId: debt.planId, amount, source, mode, description })
+        }
       >
         {t("debts.amortize.confirm")}
       </Button>
