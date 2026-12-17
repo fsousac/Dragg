@@ -297,6 +297,17 @@ describe("listTransactions", () => {
     expect(result.map((t) => t.id)).toEqual(["a"]);
   });
 
+  it("loads installments advanced to this month or a later invoice month", async () => {
+    const advanced = qb({ data: [], error: null });
+    const gte = vi.fn(() => advanced);
+    const eq = vi.fn(() => advanced);
+    Object.assign(advanced, { eq, gte });
+    setup([qb({ data: [row({ id: "a" })], error: null }), advanced]);
+    await listTransactions({ includeFuture: true, month: "2026-12" });
+    expect(gte).toHaveBeenCalledWith("advanced_to_month", "2026-12");
+    expect(eq).not.toHaveBeenCalledWith("advanced_to_month", "2026-12");
+  });
+
   it("throws when the advanced-installment query fails for another reason", async () => {
     setup([
       qb({ data: [row({ id: "a" })], error: null }),

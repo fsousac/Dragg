@@ -291,6 +291,7 @@ function buildCreditCardInvoiceTransaction(options: {
 }
 
 function buildInvoicesForPaymentMethod(options: {
+  includePaid?: boolean;
   month: string;
   paymentMethod: CreditCardInvoicePaymentMethod;
   purchaseIds: Set<string>;
@@ -342,10 +343,13 @@ function buildInvoicesForPaymentMethod(options: {
     totalAmount,
   });
 
-  return invoiceTransaction.amount === 0 ? [] : [invoiceTransaction];
+  return invoiceTransaction.amount === 0 && !options.includePaid
+    ? []
+    : [invoiceTransaction];
 }
 
 export function createCreditCardInvoiceTransactions(options: {
+  includePaid?: boolean;
   month: string;
   paymentMethods: CreditCardInvoicePaymentMethod[];
   transactions: Transaction[];
@@ -356,6 +360,7 @@ export function createCreditCardInvoiceTransactions(options: {
   const purchaseIds = new Set<string>();
   const invoices = options.paymentMethods.flatMap((paymentMethod) =>
     buildInvoicesForPaymentMethod({
+      includePaid: options.includePaid,
       month: options.month,
       paymentMethod,
       purchaseIds,
@@ -367,6 +372,8 @@ export function createCreditCardInvoiceTransactions(options: {
 }
 
 export function withCreditCardInvoiceTransactions(options: {
+  // Keep fully paid invoices (zero remaining) so Payments can list them as paid.
+  includePaid?: boolean;
   month: string;
   preservePurchases?: boolean;
   sourceTransactions: Transaction[];
@@ -393,6 +400,7 @@ export function withCreditCardInvoiceTransactions(options: {
   }
 
   const { invoices, purchaseIds } = createCreditCardInvoiceTransactions({
+    includePaid: options.includePaid,
     month: options.month,
     paymentMethods: [...creditPaymentMethods.values()],
     transactions: options.sourceTransactions,

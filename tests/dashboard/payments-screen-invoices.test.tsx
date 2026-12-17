@@ -124,7 +124,7 @@ describe("PaymentsScreen invoices (#79)", () => {
     const rows = invoiceRows();
     expect(rows).toHaveLength(2);
 
-    const [closedRow, openRow] = rows;
+    const [openRow, closedRow] = rows;
     expect(within(closedRow).getByText("payments.invoiceClosed")).toBeTruthy();
     expect(within(closedRow).getByText(/2098-12-10 - 2099-01-09/)).toBeTruthy();
     expect(within(closedRow).getByText("$100.00")).toBeTruthy();
@@ -140,7 +140,7 @@ describe("PaymentsScreen invoices (#79)", () => {
     const action = vi.fn(async () => {});
     renderScreen(action);
 
-    await userEvent.click(invoiceRows()[1]);
+    await userEvent.click(invoiceRows()[0]);
     expect(screen.getByText("payments.invoiceAdvanceTitle")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("payments.details.amount"), {

@@ -43,6 +43,8 @@ const invoice: PaymentInvoiceItem = {
     startsAt: "2099-01-02",
     totalAmount: 300,
   },
+  isOpen: false,
+  isPaid: false,
   paidAmount: 0,
   paymentMethodKey: "data.paymentMethod.card",
   purchaseCount: 0,
@@ -160,30 +162,25 @@ describe("PaymentsScreen initialInvoiceId", () => {
     expect(createInvoiceAdvancePaymentAction).not.toHaveBeenCalled();
   });
 
-  it("marks a closed invoice as paid with the remaining amount", async () => {
-    const user = userEvent.setup();
-    const { createInvoiceAdvancePaymentAction } = renderScreen("tx-invoice", {
-      isOpen: false,
-    });
+  it("shows a paid invoice as paid without the advance action", () => {
+    renderScreen("tx-invoice", { isOpen: false, isPaid: true });
 
-    await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", {
-        name: "payments.invoiceMarkPaid",
-      }),
-    );
-
-    expect(createInvoiceAdvancePaymentAction).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 300, invoiceId: "tx-invoice" }),
-    );
-  });
-
-  it("does not offer mark as paid on the open invoice", () => {
-    renderScreen("tx-invoice", { isOpen: true });
-
+    expect(screen.getAllByText("payments.invoicePaidStatus")).toHaveLength(1);
     expect(
       within(screen.getByRole("dialog")).queryByRole("button", {
-        name: "payments.invoiceMarkPaid",
+        name: "payments.invoiceAdvanceConfirm",
       }),
     ).toBeNull();
+  });
+
+  it("keeps the advance action on an invoice still to pay", () => {
+    renderScreen("tx-invoice", { isOpen: false, isPaid: false });
+
+    expect(screen.queryByText("payments.invoicePaidStatus")).toBeNull();
+    expect(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "payments.invoiceAdvanceConfirm",
+      }),
+    ).toBeTruthy();
   });
 });

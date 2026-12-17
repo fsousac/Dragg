@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createCreditCardInvoiceTransactions,
   getCreditCardInvoiceCycle,
+  getCreditCardInvoiceId,
   getInstallmentAdvanceTarget,
   getInvoiceAdvancePaymentNote,
   getInvoiceMonthForDate,
@@ -178,6 +179,32 @@ describe("credit card invoices", () => {
 
     expect(invoices).toEqual([]);
     expect([...purchaseIds]).toEqual([]);
+  });
+
+  it("keeps a fully paid invoice only when paid invoices are included", () => {
+    const options = {
+      month: "2026-05",
+      paymentMethods: [{ dueDay: 14, id: "card-1", labelKey: "Card" }],
+      transactions: [
+        makeTransaction({ amount: -50, date: "2026-04-20", id: "buy" }),
+        makeTransaction({
+          amount: -50,
+          date: "2026-04-25",
+          id: "pay",
+          notes: getInvoiceAdvancePaymentNote(
+            getCreditCardInvoiceId("card-1", "2026-05"),
+          ),
+        }),
+      ],
+    };
+
+    expect(createCreditCardInvoiceTransactions(options).invoices).toEqual([]);
+    const { invoices } = createCreditCardInvoiceTransactions({
+      ...options,
+      includePaid: true,
+    });
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0].amount).toBe(-0);
   });
 
   it("extracts installment labels from descriptions when notes are empty", () => {

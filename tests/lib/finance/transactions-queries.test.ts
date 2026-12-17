@@ -427,7 +427,7 @@ describe("listSubscriptionOverview", () => {
 // pinned open/closed invoices: three concurrent listTransactions calls, so all
 // row queries are issued before any advanced-installments query.
 // Months listCurrentInvoices reads: three back for overdue, current, two ahead.
-const CURRENT_INVOICE_MONTHS = 6;
+const CURRENT_INVOICE_MONTHS = 3;
 
 function currentInvoiceQueries(rows: unknown[] = []) {
   return [
@@ -672,7 +672,7 @@ describe("getPaymentsDueData", () => {
     ).toBe(1);
   });
 
-  it("pins an unpaid invoice that was due in a previous month", async () => {
+  it("does not pin an invoice that is past its due date", async () => {
     const card = {
       id: pmCreditId,
       name: "Visa",
@@ -699,10 +699,41 @@ describe("getPaymentsDueData", () => {
 
     const result = await getPaymentsDueData("2000-01", ctx);
 
-    expect(result.currentInvoices).toHaveLength(1);
-    expect(result.currentInvoices[0].dueDate).toBe(`${lastMonth}-20`);
-    expect(result.currentInvoices[0].isOpen).toBe(false);
-    expect(result.currentInvoices[0].amount).toBe(70);
+    expect(result.currentInvoices).toHaveLength(0);
+  });
+
+  it("lists the month's invoice that is past its due date as paid", async () => {
+    const card = {
+      id: pmCreditId,
+      name: "Visa",
+      type: "credit",
+      closing_day: 1,
+      due_day: 5,
+    };
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+    const rows = [
+      txRow({
+        id: "tx-due",
+        date: `${lastMonth}-20`,
+        amount: 80,
+        payment_method_id: pmCreditId,
+        payment_methods: card,
+      }),
+    ];
+    const ctx = makeCtx([
+      qb({ data: rows, error: null }),
+      qb({ data: [], error: null }),
+      ...currentInvoiceQueries(),
+    ]);
+
+    const result = await getPaymentsDueData(CURRENT_MONTH, ctx);
+
+    expect(result.invoices).toHaveLength(1);
+    expect(result.invoices[0].dueDate).toBe(`${CURRENT_MONTH}-05`);
+    expect(result.invoices[0].isPaid).toBe(true);
+    expect(result.currentInvoices).toHaveLength(0);
+    expect(result.summary.totalInvoices).toBe(0);
   });
 
   it("pins the open invoice due two months out when due_day < closing_day", async () => {

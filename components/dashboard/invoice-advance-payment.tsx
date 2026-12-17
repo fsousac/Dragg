@@ -243,14 +243,25 @@ export function InvoiceAdvancePaymentPanel({
   );
 }
 
+// Purchases and advance payments in one list, newest first, like transactions.
+export function getInvoiceEntries(
+  purchases: CreditCardInvoicePurchase[],
+  payments: CreditCardInvoicePurchase[] | undefined,
+) {
+  return [
+    ...purchases.map((item) => ({ item, isPayment: false })),
+    ...(payments ?? []).map((item) => ({ item, isPayment: true })),
+  ].sort((a, b) => b.item.date.localeCompare(a.item.date));
+}
+
 // Advance payments read as credits in the invoice list, like income rows.
-export function InvoicePaymentRows({
-  payments,
+export function InvoicePaymentRow({
+  payment,
   t,
   formatCurrency,
   formatDate,
 }: {
-  readonly payments: CreditCardInvoicePurchase[] | undefined;
+  readonly payment: CreditCardInvoicePurchase;
   readonly t: Translate;
   readonly formatCurrency: (value: number) => string;
   readonly formatDate: (
@@ -258,11 +269,8 @@ export function InvoicePaymentRows({
     options?: Intl.DateTimeFormatOptions,
   ) => string;
 }) {
-  return (payments ?? []).map((payment) => (
-    <div
-      key={payment.id}
-      className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-    >
+  return (
+    <div className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">
           {t(payment.descriptionKey)}
@@ -275,5 +283,5 @@ export function InvoicePaymentRows({
         +{formatCurrency(payment.amount)}
       </p>
     </div>
-  ));
+  );
 }

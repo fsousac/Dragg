@@ -25,7 +25,8 @@ import { toast } from "sonner";
 import { getFinancingBreakdownAction } from "@/app/transactions/actions";
 import {
   InvoiceAdvancePaymentPanel,
-  InvoicePaymentRows,
+  InvoicePaymentRow,
+  getInvoiceEntries,
 } from "@/components/dashboard/invoice-advance-payment";
 import { FinancingBreakdown } from "@/components/dashboard/financing-breakdown";
 import {
@@ -552,43 +553,30 @@ function NextInvoiceRow({
     : t(transaction.descriptionKey);
 
   return (
-    <div className="flex items-center pr-4 transition-colors hover:bg-accent/30 lg:pr-5">
-      <button
-        type="button"
-        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left opacity-50 transition-colors hover:opacity-80 lg:gap-4 lg:pl-5"
-        onClick={() => onOpen(transaction)}
-      >
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-xl lg:size-11 lg:text-2xl">
-          {transaction.icon}
-        </div>
-        <NextInvoiceRowDetails
-          transaction={transaction}
-          transactionTitle={transactionTitle}
-          t={t}
-          formatDate={formatDate}
-        />
-        <div className="flex items-center gap-3">
-          <p className="text-xs font-medium tabular-nums text-foreground/80 lg:text-sm">
-            {transaction.amount > 0 ? "+" : ""}
-            {formatCurrency(Math.abs(transaction.amount))}
-          </p>
-          <Badge variant="secondary" className="shrink-0 text-[10px]">
-            {t("common.view")}
-          </Badge>
-        </div>
-      </button>
-      {transaction.isCreditCardInvoice && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="ml-3 shrink-0"
-          onClick={() => onOpen(transaction)}
-        >
-          {t("screen.transactions.advancePayment")}
-        </Button>
-      )}
-    </div>
+    <button
+      type="button"
+      className="flex w-full items-center gap-3 px-4 py-3 text-left opacity-50 transition-colors hover:bg-accent/30 hover:opacity-80 lg:gap-4 lg:px-5"
+      onClick={() => onOpen(transaction)}
+    >
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-xl lg:size-11 lg:text-2xl">
+        {transaction.icon}
+      </div>
+      <NextInvoiceRowDetails
+        transaction={transaction}
+        transactionTitle={transactionTitle}
+        t={t}
+        formatDate={formatDate}
+      />
+      <div className="flex items-center gap-3">
+        <p className="text-xs font-medium tabular-nums text-foreground/80 lg:text-sm">
+          {transaction.amount > 0 ? "+" : ""}
+          {formatCurrency(Math.abs(transaction.amount))}
+        </p>
+        <Badge variant="secondary" className="shrink-0 text-[10px]">
+          {t("common.view")}
+        </Badge>
+      </div>
+    </button>
   );
 }
 
@@ -1400,22 +1388,26 @@ function InvoicePurchasesList({
 }: InvoicePurchasesListProps) {
   return (
     <div className="divide-y divide-border">
-      {purchases.map((purchase) => (
-        <InvoicePurchaseRow
-          key={purchase.id}
-          purchase={purchase}
-          installmentTransaction={transactions.find(
-            (candidate) => candidate.id === purchase.id,
-          )}
-          {...rowProps}
-        />
-      ))}
-      <InvoicePaymentRows
-        payments={payments}
-        t={rowProps.t}
-        formatCurrency={rowProps.formatCurrency}
-        formatDate={rowProps.formatDate}
-      />
+      {getInvoiceEntries(purchases, payments).map(({ item, isPayment }) =>
+        isPayment ? (
+          <InvoicePaymentRow
+            key={item.id}
+            payment={item}
+            t={rowProps.t}
+            formatCurrency={rowProps.formatCurrency}
+            formatDate={rowProps.formatDate}
+          />
+        ) : (
+          <InvoicePurchaseRow
+            key={item.id}
+            purchase={item}
+            installmentTransaction={transactions.find(
+              (candidate) => candidate.id === item.id,
+            )}
+            {...rowProps}
+          />
+        ),
+      )}
     </div>
   );
 }

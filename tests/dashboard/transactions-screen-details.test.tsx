@@ -848,7 +848,7 @@ describe("Transaction details dialog - invoice view", () => {
     });
   }
 
-  it("opens the next invoice from its advance payment button", async () => {
+  it("opens the next invoice advance form from the row, without a separate button", async () => {
     const user = userEvent.setup();
     renderScreen({
       nextInvoiceTransactions: [buildInvoiceTransaction()],
@@ -856,15 +856,11 @@ describe("Transaction details dialog - invoice view", () => {
     });
 
     expect(
-      screen.queryByRole("link", {
+      screen.queryByRole("button", {
         name: "screen.transactions.advancePayment",
       }),
     ).not.toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", {
-        name: "screen.transactions.advancePayment",
-      }),
-    );
+    await user.click(screen.getByText("Invoice for data.paymentMethod.card"));
 
     expect(
       within(screen.getByRole("dialog")).getByText(
