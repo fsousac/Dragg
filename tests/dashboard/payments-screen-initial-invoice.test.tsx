@@ -70,6 +70,7 @@ function renderScreen(initialInvoiceId?: string) {
       paymentMethods={[]}
       paymentsDueData={{
         bills: [],
+        currentInvoices: [],
         invoices: [invoice],
         subscriptions: [],
         summary: {
