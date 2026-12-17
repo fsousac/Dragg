@@ -245,6 +245,7 @@ const deleteInstallmentsActionSchema = z
 
 const advanceInstallmentsActionSchema = z
   .object({
+    count: z.number().int().positive().optional(),
     scope: z.enum(["remaining", "selected_and_remaining"]).optional(),
     targetMonth: z.string().trim().regex(/^\d{4}-\d{2}$/, "Invalid month"),
     transactionId: uuidSchema,
