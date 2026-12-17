@@ -193,7 +193,8 @@ describe("TransactionForm rendering", () => {
     ];
     ordered.slice(1).forEach((el, i) => {
       expect(
-        ordered[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ordered[i].compareDocumentPosition(el) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
   });
