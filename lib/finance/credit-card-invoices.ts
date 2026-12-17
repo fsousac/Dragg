@@ -116,6 +116,62 @@ export function getCreditCardInvoiceCycle(options: {
   };
 }
 
+// Invoice months are due months; a purchase belongs to the invoice whose
+// cycle holds its date, which is never more than a month or two away.
+export function getInvoiceMonthForDate(options: {
+  closingDay?: number | null;
+  dueDay?: number | null;
+  date: string;
+}) {
+  const [year, monthNumber] = options.date.split("-").map(Number);
+
+  for (let offset = -1; offset <= 2; offset++) {
+    const month = toDateValue(
+      new Date(year, monthNumber - 1 + offset, 1),
+    ).slice(0, 7);
+    const cycle = getCreditCardInvoiceCycle({ ...options, month });
+
+    if (options.date >= cycle.startsAt && options.date <= cycle.closingDate) {
+      return month;
+    }
+  }
+
+  return options.date.slice(0, 7);
+}
+
+// Advancing a card installment folds it into the invoice still open today:
+// an earlier invoice month is already closed and would not take it.
+export function getInstallmentAdvanceTarget(options: {
+  targetMonth: string;
+  today: string;
+  transaction: Pick<
+    Transaction,
+    "paymentMethodClosingDay" | "paymentMethodDueDay" | "paymentMethodType"
+  >;
+}) {
+  const { transaction } = options;
+
+  if (
+    transaction.paymentMethodType !== "credit" ||
+    transaction.paymentMethodDueDay == null
+  ) {
+    return { targetMonth: options.targetMonth, getMonth: undefined };
+  }
+
+  const card = {
+    closingDay: transaction.paymentMethodClosingDay,
+    dueDay: transaction.paymentMethodDueDay,
+  };
+  const openMonth = getInvoiceMonthForDate({ ...card, date: options.today });
+
+  return {
+    targetMonth:
+      options.targetMonth > openMonth ? options.targetMonth : openMonth,
+    getMonth: (installment: { date?: string | null }) =>
+      getInvoiceMonthForDate({ ...card, date: String(installment.date ?? "") }),
+  };
+}
+
 export function extractInstallmentLabel(transaction: Transaction) {
   return (
     getInstallmentLabel(transaction) ??
@@ -161,23 +217,31 @@ function getInvoicePurchases(options: {
     .sort(compareNewestFirst);
 }
 
-export function getInvoicePaidAmount(
-  transactions: Transaction[],
-  invoiceId: string,
-): number {
+function getInvoicePayments(transactions: Transaction[], invoiceId: string) {
   return transactions
     .filter(
       (transaction) =>
         transaction.type === "expense" &&
         getInvoiceAdvancePaymentInvoiceId(transaction) === invoiceId,
     )
-    .reduce((sum, transaction) => sum + Math.abs(transaction.amount), 0);
+    .sort(compareNewestFirst);
+}
+
+export function getInvoicePaidAmount(
+  transactions: Transaction[],
+  invoiceId: string,
+): number {
+  return getInvoicePayments(transactions, invoiceId).reduce(
+    (sum, transaction) => sum + Math.abs(transaction.amount),
+    0,
+  );
 }
 
 function buildCreditCardInvoiceTransaction(options: {
   cycle: { closingDate: string; dueDate: string; startsAt: string };
   invoiceId: string;
   paidAmount: number;
+  payments: Transaction[];
   paymentMethod: CreditCardInvoicePaymentMethod;
   purchases: Transaction[];
   totalAmount: number;
@@ -186,6 +250,7 @@ function buildCreditCardInvoiceTransaction(options: {
     cycle,
     invoiceId,
     paidAmount,
+    payments,
     paymentMethod,
     purchases,
     totalAmount,
@@ -208,6 +273,7 @@ function buildCreditCardInvoiceTransaction(options: {
       dueDate: cycle.dueDate,
       paidAmount: Number(paidAmount.toFixed(2)),
       paymentMethodKey: paymentMethod.labelKey,
+      payments: payments.map(toInvoicePurchase),
       purchases: purchases.map(toInvoicePurchase),
       totalAmount: Number(totalAmount.toFixed(2)),
       startsAt: cycle.startsAt,
@@ -261,11 +327,16 @@ function buildInvoicesForPaymentMethod(options: {
     (sum, transaction) => sum + Math.abs(transaction.amount),
     0,
   );
-  const paidAmount = getInvoicePaidAmount(transactions, invoiceId);
+  const payments = getInvoicePayments(transactions, invoiceId);
+  const paidAmount = payments.reduce(
+    (sum, transaction) => sum + Math.abs(transaction.amount),
+    0,
+  );
   const invoiceTransaction = buildCreditCardInvoiceTransaction({
     cycle,
     invoiceId,
     paidAmount,
+    payments,
     paymentMethod,
     purchases,
     totalAmount,

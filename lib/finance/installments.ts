@@ -131,6 +131,8 @@ export function selectInstallmentsForPrepayment<
 >(input: {
   count?: number;
   currentMonth: string;
+  // Month an installment is billed in; card installments use invoice months.
+  getMonth?: (transaction: TTransaction) => string;
   scope?: InstallmentPrepaymentScope;
   selectedTransaction: TTransaction;
   transactions: TTransaction[];
@@ -153,7 +155,9 @@ export function selectInstallmentsForPrepayment<
         scope === "selected_and_remaining"
           ? installmentNumber >= selectedNumber
           : installmentNumber > selectedNumber;
-      const transactionMonth = String(transaction.date ?? "").slice(0, 7);
+      const transactionMonth = input.getMonth
+        ? input.getMonth(transaction)
+        : String(transaction.date ?? "").slice(0, 7);
 
       return isSelectedOrAfter && transactionMonth > input.currentMonth;
     })

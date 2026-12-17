@@ -319,6 +319,20 @@ describe("createTransaction", () => {
     expect(Array.isArray(captured) && captured.length).toBe(3);
   });
 
+  it("puts the rounding cent on the first installment", async () => {
+    let captured: unknown;
+    setup([qb({ error: null }, { onInsert: (rows) => (captured = rows) })]);
+    await createTransaction({
+      ...validInput,
+      type: "expense",
+      amount: 700,
+      installmentCount: 3,
+    });
+    expect(
+      (captured as { amount: number }[]).map((row) => Math.abs(row.amount)),
+    ).toEqual([233.34, 233.33, 233.33]);
+  });
+
   it("throws when the insert fails", async () => {
     setup([qb({ error: { message: "insert failed" } })]);
     await expect(createTransaction(validInput)).rejects.toThrow(

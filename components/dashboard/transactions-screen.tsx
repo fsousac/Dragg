@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-  type ComponentProps,
-} from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -29,6 +23,10 @@ import {
 import { toast } from "sonner";
 
 import { getFinancingBreakdownAction } from "@/app/transactions/actions";
+import {
+  InvoiceAdvancePaymentPanel,
+  InvoicePaymentRows,
+} from "@/components/dashboard/invoice-advance-payment";
 import { FinancingBreakdown } from "@/components/dashboard/financing-breakdown";
 import {
   advancedFromBreakdown,
@@ -542,26 +540,6 @@ function NextInvoiceRowDetails({
   );
 }
 
-// Invoice date is its due date; Payments lists the invoice under that month.
-function AdvancePaymentLink({
-  transaction,
-  t,
-  ...buttonProps
-}: {
-  readonly transaction: Transaction;
-  readonly t: Translate;
-} & Pick<ComponentProps<typeof Button>, "size" | "variant" | "className">) {
-  return (
-    <Button asChild {...buttonProps}>
-      <Link
-        href={`/payments?month=${transaction.date.slice(0, 7)}&invoice=${encodeURIComponent(transaction.id)}`}
-      >
-        {t("screen.transactions.advancePayment")}
-      </Link>
-    </Button>
-  );
-}
-
 function NextInvoiceRow({
   transaction,
   t,
@@ -600,13 +578,15 @@ function NextInvoiceRow({
         </div>
       </button>
       {transaction.isCreditCardInvoice && (
-        <AdvancePaymentLink
-          transaction={transaction}
-          t={t}
+        <Button
+          type="button"
           size="sm"
           variant="outline"
           className="ml-3 shrink-0"
-        />
+          onClick={() => onOpen(transaction)}
+        >
+          {t("screen.transactions.advancePayment")}
+        </Button>
       )}
     </div>
   );
@@ -1409,10 +1389,12 @@ type InvoicePurchasesListProps = Omit<
   "transaction"
 > & {
   readonly purchases: CreditCardInvoicePurchase[];
+  readonly payments?: CreditCardInvoicePurchase[];
 };
 
 function InvoicePurchasesList({
   purchases,
+  payments,
   transactions,
   ...rowProps
 }: InvoicePurchasesListProps) {
@@ -1428,6 +1410,12 @@ function InvoicePurchasesList({
           {...rowProps}
         />
       ))}
+      <InvoicePaymentRows
+        payments={payments}
+        t={rowProps.t}
+        formatCurrency={rowProps.formatCurrency}
+        formatDate={rowProps.formatDate}
+      />
     </div>
   );
 }
@@ -1458,6 +1446,7 @@ function InvoiceDetailsSection({
         </div>
         <InvoicePurchasesList
           purchases={invoice.purchases}
+          payments={invoice.payments}
           formatCurrency={formatCurrency}
           formatDate={formatDate}
           {...rowProps}
@@ -1955,9 +1944,7 @@ function TransactionDetailsFooter({
           {t("common.cancel")}
         </Button>
       </div>
-      {selectedTransaction?.isCreditCardInvoice ? (
-        <AdvancePaymentLink transaction={selectedTransaction} t={t} />
-      ) : (
+      {selectedTransaction?.isCreditCardInvoice ? null : (
         <Button
           type="button"
           disabled={isPending || !formData?.description.trim()}
@@ -1978,6 +1965,7 @@ type TransactionDetailsDialogProps = {
   readonly categoryOptions: CategoryOption[];
   readonly incomeCategoryOption: CategoryOption;
   readonly paymentMethodOptions: CategoryOption[];
+  readonly paymentMethods: TransactionFormPaymentMethod[];
   readonly isPending: boolean;
   readonly pendingTransactionId: string | null;
   readonly t: Translate;
@@ -2033,6 +2021,8 @@ type TransactionDetailsDialogMainContentProps = Pick<
   | "categoryOptions"
   | "incomeCategoryOption"
   | "paymentMethodOptions"
+  | "paymentMethods"
+  | "onClose"
   | "isPending"
   | "pendingTransactionId"
   | "t"
@@ -2053,6 +2043,8 @@ function TransactionDetailsDialogMainContent({
   categoryOptions,
   incomeCategoryOption,
   paymentMethodOptions,
+  paymentMethods,
+  onClose,
   t,
   resolveCategoryForType,
   ...invoiceProps
@@ -2067,6 +2059,16 @@ function TransactionDetailsDialogMainContent({
             {...invoiceProps}
           />
         )}
+      {selectedTransaction?.isCreditCardInvoice && (
+        <InvoiceAdvancePaymentPanel
+          key={selectedTransaction.id}
+          invoiceId={selectedTransaction.id}
+          invoiceAmount={Math.abs(selectedTransaction.amount)}
+          paymentMethods={paymentMethods}
+          t={t}
+          onPaid={onClose}
+        />
+      )}
 
       {selectedTransaction?.financingGroupId ? (
         <FinancingBreakdown planId={selectedTransaction.financingGroupId} />
@@ -4098,6 +4100,7 @@ type TransactionsScreenDialogsSectionProps = Pick<
 function TransactionsScreenDetailsDialog(
   props: Pick<
     TransactionsScreenDialogsSectionProps,
+    | "paymentMethods"
     | "selectedTransaction"
     | "formData"
     | "setFormData"

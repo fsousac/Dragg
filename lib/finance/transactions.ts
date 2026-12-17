@@ -41,6 +41,7 @@ import {
   type TransactionFinancingInput,
 } from "@/lib/finance/financing";
 import {
+  getInstallmentAdvanceTarget,
   getInvoiceAdvancePaymentInvoiceId,
   getInvoiceAdvancePaymentNote,
   withCreditCardInvoiceTransactions,
@@ -1906,7 +1907,8 @@ function resolveOccurrenceNotes(
 }
 
 function resolveOccurrenceAmount(index: number, plan: InstallmentPlan) {
-  return index === plan.occurrenceCount - 1
+  // The first installment carries the rounding cent: 700 / 3 = 233.34 + 233.33 × 2.
+  return index === 0
     ? Number((plan.installmentAmount + plan.installmentRemainder).toFixed(2))
     : plan.installmentAmount;
 }
@@ -3857,9 +3859,15 @@ export async function advanceInstallments(input: AdvanceInstallmentsInput) {
     userId,
     selectedTransaction.installmentGroupId as string,
   );
+  const target = getInstallmentAdvanceTarget({
+    targetMonth: input.targetMonth,
+    today: getTodayValue(),
+    transaction: selectedTransaction,
+  });
   const selectedInstallments = selectInstallmentsForPrepayment({
     count: input.count,
-    currentMonth: input.targetMonth,
+    currentMonth: target.targetMonth,
+    getMonth: target.getMonth,
     scope: input.scope ?? "remaining",
     selectedTransaction,
     transactions: installments,
@@ -3874,7 +3882,7 @@ export async function advanceInstallments(input: AdvanceInstallmentsInput) {
     .from("transactions")
     .update({
       advanced_at: new Date().toISOString(),
-      advanced_to_month: input.targetMonth,
+      advanced_to_month: target.targetMonth,
     })
     .eq("user_id", userId)
     .eq(
@@ -3913,8 +3921,14 @@ export async function previewInstallmentPrepayment(
     userId,
     selectedTransaction.installmentGroupId as string,
   );
+  const target = getInstallmentAdvanceTarget({
+    targetMonth: input.targetMonth,
+    today: getTodayValue(),
+    transaction: selectedTransaction,
+  });
   const selectedInstallments = selectInstallmentsForPrepayment({
-    currentMonth: input.targetMonth,
+    currentMonth: target.targetMonth,
+    getMonth: target.getMonth,
     scope: input.scope ?? "remaining",
     selectedTransaction,
     transactions: installments,
@@ -3928,7 +3942,7 @@ export async function previewInstallmentPrepayment(
       date: transaction.date,
       id: transaction.id,
     })),
-    targetMonth: input.targetMonth,
+    targetMonth: target.targetMonth,
     totalAmount: summary.totalAmount,
   };
 }

@@ -314,6 +314,41 @@ describe("TransactionAdvancedOptions", () => {
     expect(screen.getByText("transaction.advanced.balanceAlert")).toBeTruthy();
   });
 
+  it("derives the other side when one part of the split is typed", async () => {
+    const onChange = vi.fn();
+    render(
+      <TransactionAdvancedOptions
+        amount={100}
+        installmentCount={1}
+        value={{
+          ...DEFAULT_ADVANCED_OPTIONS,
+          enabled: true,
+          fundingMode: "split",
+          savingsShare: 0.5,
+        }}
+        onChange={onChange}
+      />,
+    );
+    const savings = screen.getByLabelText(
+      "transaction.advanced.fundingSavings",
+    );
+    await userEvent.clear(savings);
+    await userEvent.type(savings, "3000");
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ savingsShare: 0.3 }),
+    );
+
+    onChange.mockClear();
+    const balance = screen.getByLabelText(
+      "transaction.advanced.fundingBalance",
+    );
+    await userEvent.clear(balance);
+    await userEvent.type(balance, "8000");
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ savingsShare: 0.2 }),
+    );
+  });
+
   it("links a goal through a select and clears it again", async () => {
     getGoalOptionsAction.mockResolvedValueOnce([
       { id: "g1", name: "Trip", icon: "✈️" },
