@@ -392,6 +392,8 @@ export type PaymentInvoiceItem = {
   invoice: CreditCardInvoiceDetails;
   // Still accumulating purchases (today is inside the billing cycle).
   isOpen: boolean;
+  // Nothing left to pay, or past its due date.
+  isPaid: boolean;
   paidAmount: number;
   paymentMethodKey: string;
   purchaseCount: number;
@@ -1389,11 +1391,11 @@ async function listCurrentInvoices(
 ) {
   const currentMonth = today.slice(0, 7);
   // Invoices are keyed by due month; with due_day < closing_day the open
-  // invoice is due two months out, so look two months ahead. Look three
-  // months back so unpaid overdue invoices stay pinned.
-  // ponytail: one listTransactions per month and overdue older than three
-  // months is not pinned; fetch a single date range if either matters.
-  const months = [-3, -2, -1, 0, 1, 2].map((offset) =>
+  // invoice is due two months out, so look two months ahead. Past due
+  // months are paid, so none is loaded.
+  // ponytail: one listTransactions per month; fetch a single date range if
+  // that matters.
+  const months = [0, 1, 2].map((offset) =>
     getMonthOffsetValue(currentMonth, offset),
   );
   const transactionsByMonth = await Promise.all(
@@ -1408,11 +1410,11 @@ async function listCurrentInvoices(
     ),
   );
 
-  // Fully paid invoices are never built (zero remaining balance), so every
-  // closed one here is still awaiting payment, overdue included.
+  // Only invoices still to pay are pinned: the open one and a closed one not
+  // due yet. A due invoice counts as paid.
   return transactionsByMonth
     .flatMap((transactions) => buildPaymentInvoices(transactions, today))
-    .filter((invoice) => invoice.isOpen || invoice.invoice.closingDate < today)
+    .filter((invoice) => !invoice.isPaid)
     .sort((left, right) => left.dueDate.localeCompare(right.dueDate));
 }
 
@@ -1431,6 +1433,8 @@ function buildPaymentInvoices(
         id: transaction.id,
         invoice,
         isOpen: invoice.startsAt <= today && today <= invoice.closingDate,
+        // Past its due date the invoice counts as paid.
+        isPaid: transaction.amount === 0 || invoice.dueDate < today,
         paidAmount: invoice.paidAmount,
         paymentMethodKey: invoice.paymentMethodKey,
         purchaseCount: invoice.purchases.length,
@@ -1538,7 +1542,8 @@ function buildPaymentsDueSummary({
   filteredSubscriptions: SubscriptionOverviewItem[];
   bills: PaymentBillItem[];
 }): PaymentsDueData["summary"] {
-  const totalInvoices = invoices.reduce(
+  const dueInvoices = invoices.filter((invoice) => !invoice.isPaid);
+  const totalInvoices = dueInvoices.reduce(
     (sum, invoice) => sum + invoice.amount,
     0,
   );
@@ -1549,7 +1554,7 @@ function buildPaymentsDueSummary({
   const totalDue = totalInvoices + totalSubscriptions + totalBills;
   const nextDueDate =
     [
-      ...invoices.map((invoice) => invoice.dueDate),
+      ...dueInvoices.map((invoice) => invoice.dueDate),
       ...filteredSubscriptions.map((subscription) => subscription.nextDate),
       ...bills.map((bill) => bill.date),
     ]
@@ -1575,6 +1580,8 @@ export async function getPaymentsDueData(
   const plannedTransactions = await listTransactions({
     includeCreditCardInvoices: true,
     includeFuture: true,
+    // The month's paid invoice stays listed as paid.
+    includePaidCreditCardInvoices: true,
     month: selectedMonth,
     preserveCreditCardInvoicePurchases: true,
     useFinancialMonth: false,
@@ -4082,6 +4089,7 @@ function finalizeTransactionRows(
     includeFuture: boolean;
     includePausedSubscriptions?: boolean;
     includePrevious: boolean;
+    includePaidCreditCardInvoices?: boolean;
     monthRange: ReturnType<typeof getMonthRange> | null;
     preserveCreditCardInvoicePurchases: boolean;
   },
@@ -4104,6 +4112,7 @@ function finalizeTransactionRows(
   const resultTransactions =
     params.includeCreditCardInvoices && params.monthRange
       ? withCreditCardInvoiceTransactions({
+          includePaid: params.includePaidCreditCardInvoices,
           month: params.monthRange.month,
           preservePurchases: params.preserveCreditCardInvoicePurchases,
           sourceTransactions: transactions,
@@ -4149,7 +4158,9 @@ async function fetchAdvancedInstallmentRows(
     .from("transactions")
     .select(transactionSelect)
     .eq("user_id", userId)
-    .eq("advanced_to_month", targetMonth)
+    // Card advances land in the open invoice's due month, which can be after
+    // the month on screen, so later target months are loaded too.
+    .gte("advanced_to_month", targetMonth)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -4267,6 +4278,7 @@ async function fetchTransactionRows(
 
 type ListTransactionsOptions = {
   includeCreditCardInvoices?: boolean;
+  includePaidCreditCardInvoices?: boolean;
   includePausedSubscriptions?: boolean;
   preserveCreditCardInvoicePurchases?: boolean;
   includePrevious?: boolean;
@@ -4338,6 +4350,7 @@ export async function listTransactions(options?: ListTransactionsOptions) {
     filterByMonth,
     includeCreditCardInvoices: flags.includeCreditCardInvoices,
     includeFuture: flags.includeFuture,
+    includePaidCreditCardInvoices: options?.includePaidCreditCardInvoices,
     includePausedSubscriptions: options?.includePausedSubscriptions,
     includePrevious: flags.includePrevious,
     monthRange,

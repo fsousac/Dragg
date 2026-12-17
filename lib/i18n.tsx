@@ -512,6 +512,7 @@ const messages = {
     "payments.invoicePeriod": "Billing period",
     "payments.invoiceOpen": "Open",
     "payments.invoiceClosed": "Closed",
+    "payments.invoicePaidStatus": "Paid",
     "payments.subscriptionsTitle": "Subscriptions due",
     "payments.noSubscriptions": "No subscriptions due this month.",
     "payments.billsTitle": "Bills due",
@@ -521,7 +522,6 @@ const messages = {
     "payments.invoiceAdvanceAmountTooHigh":
       "The advance cannot be higher than the remaining invoice amount.",
     "payments.invoiceAdvanceConfirm": "Confirm advance",
-    "payments.invoiceMarkPaid": "Mark as paid",
     "payments.invoiceAdvanceDescription":
       "Create a transaction that pays part of this invoice now.",
     "payments.invoiceAdvanceError": "Failed to record invoice advance.",
@@ -598,7 +598,6 @@ const messages = {
     "screen.transactions.hidePrevious": "Hide previous",
     "screen.transactions.planned": "Planned",
     "screen.transactions.plannedInvoice": "Planned invoice",
-    "screen.transactions.advancePayment": "Advance payment",
     "screen.transactions.showNextInvoice": "Show next invoice",
     "screen.transactions.showPrevious": "Show previous",
     "screen.transactions.sort": "Sort",
@@ -1292,6 +1291,7 @@ const messages = {
     "payments.invoicePeriod": "Período da fatura",
     "payments.invoiceOpen": "Aberta",
     "payments.invoiceClosed": "Fechada",
+    "payments.invoicePaidStatus": "Paga",
     "payments.subscriptionsTitle": "Assinaturas do mês",
     "payments.noSubscriptions": "Sem assinaturas para este mês.",
     "payments.billsTitle": "Boletos e contas",
@@ -1301,7 +1301,6 @@ const messages = {
     "payments.invoiceAdvanceAmountTooHigh":
       "O adiantamento não pode ser maior que o saldo restante da fatura.",
     "payments.invoiceAdvanceConfirm": "Confirmar adiantamento",
-    "payments.invoiceMarkPaid": "Marcar como paga",
     "payments.invoiceAdvanceDescription":
       "Cria uma transação para pagar parte desta fatura agora.",
     "payments.invoiceAdvanceError":
@@ -1380,7 +1379,6 @@ const messages = {
     "screen.transactions.hidePrevious": "Ocultar anteriores",
     "screen.transactions.planned": "Prevista",
     "screen.transactions.plannedInvoice": "Fatura prevista",
-    "screen.transactions.advancePayment": "Antecipar pagamento",
     "screen.transactions.showNextInvoice": "Mostrar próxima fatura",
     "screen.transactions.showPrevious": "Mostrar anteriores",
     "screen.transactions.sort": "Ordenar",

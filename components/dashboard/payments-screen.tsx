@@ -18,7 +18,8 @@ import {
 import { CurrencyInput } from "@/components/dashboard/form-inputs/currency-input";
 import {
   InvoiceAdvancePaymentForm,
-  InvoicePaymentRows,
+  InvoicePaymentRow,
+  getInvoiceEntries,
   validateInvoiceAdvanceAmount,
 } from "@/components/dashboard/invoice-advance-payment";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -1492,16 +1493,11 @@ function useInvoiceHandlers({
     today,
   });
 
-  // fullAmount pays what is left, used to mark a closed invoice as paid.
-  const handleCreateInvoiceAdvancePayment = (fullAmount?: number) => {
+  const handleCreateInvoiceAdvancePayment = () => {
     if (!selectedInvoice) return;
 
-    const form =
-      fullAmount == null
-        ? invoicePaymentForm
-        : { ...invoicePaymentForm, amount: fullAmount };
     const validationError = validateInvoiceAdvanceAmount(
-      form.amount,
+      invoicePaymentForm.amount,
       selectedInvoice.amount,
       t,
     );
@@ -1512,7 +1508,7 @@ function useInvoiceHandlers({
 
     const action = () =>
       createInvoiceAdvancePaymentAction({
-        ...form,
+        ...invoicePaymentForm,
         invoiceId: selectedInvoice.id,
       });
 
@@ -1679,12 +1675,8 @@ function InvoiceRow({
         formatInvoicePurchaseCount={formatInvoicePurchaseCount}
       />
       <div className="flex items-center gap-3">
-        <Badge variant="outline">
-          {invoice.isOpen
-            ? t("payments.invoiceOpen")
-            : t("payments.invoiceClosed")}
-        </Badge>
-        {shouldShowDueBadge(invoice.dueDate) ? (
+        <Badge variant="outline">{t(getInvoiceStateKey(invoice))}</Badge>
+        {!invoice.isPaid && shouldShowDueBadge(invoice.dueDate) ? (
           <Badge
             variant="secondary"
             className={getDueStatusStyle(invoice.status)}
@@ -2059,8 +2051,13 @@ function PaymentsDueOverviewSection({
   );
 }
 
-// Pinned open/awaiting-payment invoices first, then the month's unpinned ones
-// (same id = same invoice, so it is never listed twice).
+function getInvoiceStateKey(invoice: PaymentInvoiceItem) {
+  if (invoice.isPaid) return "payments.invoicePaidStatus";
+  return invoice.isOpen ? "payments.invoiceOpen" : "payments.invoiceClosed";
+}
+
+// Pinned and month invoices merged (same id = same invoice, listed once),
+// newest due date first, like transactions.
 function withPinnedInvoices(
   pinned: PaymentInvoiceItem[],
   monthly: PaymentInvoiceItem[],
@@ -2069,7 +2066,7 @@ function withPinnedInvoices(
   return [
     ...pinned,
     ...monthly.filter((invoice) => !pinnedIds.has(invoice.id)),
-  ];
+  ].sort((a, b) => b.dueDate.localeCompare(a.dueDate));
 }
 
 function usePaymentsScreenBaseState({
@@ -2641,33 +2638,40 @@ function InvoicePurchasesList({
         </span>
       </div>
       <div className="divide-y divide-border">
-        {selectedInvoice.invoice.purchases.map((purchase) => (
-          <div
-            key={purchase.id}
-            className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-          >
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-2">
-                <p className="truncate text-sm font-medium">
-                  {t(purchase.descriptionKey)}
+        {getInvoiceEntries(
+          selectedInvoice.invoice.purchases,
+          selectedInvoice.invoice.payments,
+        ).map(({ item, isPayment }) =>
+          isPayment ? (
+            <InvoicePaymentRow
+              key={item.id}
+              payment={item}
+              t={t}
+              formatCurrency={formatCurrency}
+              formatDate={formatDate}
+            />
+          ) : (
+            <div
+              key={item.id}
+              className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+            >
+              <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
+                  <p className="truncate text-sm font-medium">
+                    {t(item.descriptionKey)}
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatDate(item.date, { day: "numeric", month: "short" })} ·{" "}
+                  {t(item.categoryKey)}
                 </p>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {formatDate(purchase.date, { day: "numeric", month: "short" })}{" "}
-                · {t(purchase.categoryKey)}
+              <p className="text-sm font-semibold tabular-nums sm:text-right">
+                {formatCurrency(item.amount)}
               </p>
             </div>
-            <p className="text-sm font-semibold tabular-nums sm:text-right">
-              {formatCurrency(purchase.amount)}
-            </p>
-          </div>
-        ))}
-        <InvoicePaymentRows
-          payments={selectedInvoice.invoice.payments}
-          t={t}
-          formatCurrency={formatCurrency}
-          formatDate={formatDate}
-        />
+          ),
+        )}
       </div>
     </div>
   );
@@ -2684,7 +2688,7 @@ type InvoiceDetailsDialogProps = {
   t: Translate;
   formatCurrency: (value: number) => string;
   formatDate: FormatDate;
-  onConfirmAdvance: (fullAmount?: number) => void;
+  onConfirmAdvance: () => void;
 };
 
 function InvoiceDetailsDialogBody({
@@ -2773,25 +2777,17 @@ function InvoiceDetailsDialog(props: InvoiceDetailsDialogProps) {
           >
             {t("common.cancel")}
           </Button>
-          {selectedInvoice && !selectedInvoice.isOpen ? (
+          {selectedInvoice?.isPaid ? null : (
             <Button
               type="button"
-              variant="secondary"
               disabled={isPending}
-              onClick={() => onConfirmAdvance(selectedInvoice.amount)}
+              onClick={onConfirmAdvance}
             >
-              {t("payments.invoiceMarkPaid")}
+              {isPending
+                ? t("payments.invoiceAdvanceSaving")
+                : t("payments.invoiceAdvanceConfirm")}
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            disabled={isPending}
-            onClick={() => onConfirmAdvance()}
-          >
-            {isPending
-              ? t("payments.invoiceAdvanceSaving")
-              : t("payments.invoiceAdvanceConfirm")}
-          </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

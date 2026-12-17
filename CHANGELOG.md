@@ -8,16 +8,21 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Added
 
-- Closed credit card invoices can be marked as paid from Payments.
 - The invoice details in Transactions has the same advance payment form as Payments, instead of a link to it.
 - Invoice purchase lists show advance payments as green credits.
 - The balance and savings split in advanced options takes a typed amount on either side and computes the other.
 
+### Changed
+
+- A credit card invoice counts as paid once its due date passes, so the "Mark as paid" button is gone. Payments lists the month's invoice as paid next to the open one, and paid invoices are left out of the amount due.
+- The upcoming invoice row in Transactions no longer has its own advance payment button; open the invoice to use the advance form.
+- Payments lists invoices newest due date first, and invoice details list advance payments among the purchases by date, newest first, like Transactions.
+
 ### Fixed
 
+- An installment advanced into the open card invoice shows in that invoice again; it was missing when the invoice is due after the month on screen.
 - Installment purchases put the rounding cent on the first installment (700 in 3 is 233.34 + 233.33 + 233.33).
 - Advancing card installments puts them in the invoice that is still open, not in an invoice that already closed.
-- Payments keeps unpaid credit card invoices that were due in the last three months pinned with the open and next-due invoices.
 
 ## [v0.1.0] - 2026-05-08
 
