@@ -1388,9 +1388,11 @@ async function listCurrentInvoices(
 ) {
   const currentMonth = today.slice(0, 7);
   // Invoices are keyed by due month; with due_day < closing_day the open
-  // invoice is due two months out, so look three months ahead.
-  // ponytail: one listTransactions per month, fetch a single range if load matters.
-  const months = [0, 1, 2].map((offset) =>
+  // invoice is due two months out, so look two months ahead. Look three
+  // months back so unpaid overdue invoices stay pinned.
+  // ponytail: one listTransactions per month and overdue older than three
+  // months is not pinned; fetch a single date range if either matters.
+  const months = [-3, -2, -1, 0, 1, 2].map((offset) =>
     getMonthOffsetValue(currentMonth, offset),
   );
   const transactionsByMonth = await Promise.all(

@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Fixed
+
+- Payments keeps unpaid credit card invoices that were due in the last three months pinned with the open and next-due invoices.
+
 ## [v0.1.0] - 2026-05-08
 
 ### Added

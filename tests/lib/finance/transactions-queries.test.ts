@@ -426,10 +426,17 @@ describe("listSubscriptionOverview", () => {
 // getPaymentsDueData also lists the current month and the next two for the
 // pinned open/closed invoices: three concurrent listTransactions calls, so all
 // row queries are issued before any advanced-installments query.
+// Months listCurrentInvoices reads: three back for overdue, current, two ahead.
+const CURRENT_INVOICE_MONTHS = 6;
+
 function currentInvoiceQueries(rows: unknown[] = []) {
   return [
-    ...[0, 1, 2].map(() => qb({ data: rows, error: null })),
-    ...[0, 1, 2].map(() => qb({ data: [], error: null })),
+    ...Array.from({ length: CURRENT_INVOICE_MONTHS }, () =>
+      qb({ data: rows, error: null }),
+    ),
+    ...Array.from({ length: CURRENT_INVOICE_MONTHS }, () =>
+      qb({ data: [], error: null }),
+    ),
   ];
 }
 
@@ -663,6 +670,39 @@ describe("getPaymentsDueData", () => {
         result.currentInvoices[0].dueDate,
       ),
     ).toBe(1);
+  });
+
+  it("pins an unpaid invoice that was due in a previous month", async () => {
+    const card = {
+      id: pmCreditId,
+      name: "Visa",
+      type: "credit",
+      closing_day: 10,
+      due_day: 20,
+    };
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+    const rows = [
+      txRow({
+        id: "tx-overdue",
+        date: `${lastMonth}-05`,
+        amount: 70,
+        payment_method_id: pmCreditId,
+        payment_methods: card,
+      }),
+    ];
+    const ctx = makeCtx([
+      qb({ data: [], error: null }),
+      qb({ data: [], error: null }),
+      ...currentInvoiceQueries(rows),
+    ]);
+
+    const result = await getPaymentsDueData("2000-01", ctx);
+
+    expect(result.currentInvoices).toHaveLength(1);
+    expect(result.currentInvoices[0].dueDate).toBe(`${lastMonth}-20`);
+    expect(result.currentInvoices[0].isOpen).toBe(false);
+    expect(result.currentInvoices[0].amount).toBe(70);
   });
 
   it("pins the open invoice due two months out when due_day < closing_day", async () => {
