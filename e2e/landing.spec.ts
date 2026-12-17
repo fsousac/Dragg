@@ -4,9 +4,7 @@ test.describe("landing page", () => {
   test("renders the sign-in card by default", async ({ page }) => {
     await page.goto("/");
 
-    await expect(
-      page.getByRole("heading", { name: "Sign in" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   });
 
@@ -31,7 +29,9 @@ test.describe("landing page", () => {
 
     await page.getByLabel("First Name").fill("Test");
     await page.getByLabel("Last Name").fill("User");
-    await page.getByLabel("Email", { exact: true }).fill("no-terms@example.com");
+    await page
+      .getByLabel("Email", { exact: true })
+      .fill("no-terms@example.com");
     await page.locator("#auth-password").fill("Secure1!x");
     await page.locator("#auth-confirm-password").fill("Secure1!x");
 
@@ -73,9 +73,7 @@ test.describe("landing page theme detection", () => {
 test.describe("landing page theme detection (light)", () => {
   test.use({ colorScheme: "light" });
 
-  test("applies light mode when the system prefers light", async ({
-    page,
-  }) => {
+  test("applies light mode when the system prefers light", async ({ page }) => {
     await page.goto("/");
 
     await expect(page.locator("html")).not.toHaveClass(/dark/);

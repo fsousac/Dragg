@@ -82,9 +82,7 @@ export function PasswordField({
           onToggle={() => setIsVisible((current) => !current)}
         />
       </div>
-      {hint ? (
-        <p className="text-xs leading-5 text-zinc-400">{hint}</p>
-      ) : null}
+      {hint ? <p className="text-xs leading-5 text-zinc-400">{hint}</p> : null}
       {error ? (
         <p className="text-sm text-red-300" role="alert">
           {error}

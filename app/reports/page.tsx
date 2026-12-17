@@ -1,6 +1,6 @@
-import { AppShell } from "@/components/dashboard/app-shell"
-import { ReportsScreen } from "@/components/dashboard/reports-screen"
-import { getReportsData } from "@/lib/finance/transactions"
+import { AppShell } from "@/components/dashboard/app-shell";
+import { ReportsScreen } from "@/components/dashboard/reports-screen";
+import { getReportsData } from "@/lib/finance/transactions";
 
 type ReportsPageProps = {
   searchParams?: Promise<{
@@ -26,5 +26,5 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
     <AppShell>
       <ReportsScreen reportsData={reportsData} />
     </AppShell>
-  )
+  );
 }

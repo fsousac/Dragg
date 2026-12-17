@@ -1,15 +1,15 @@
-import { AppShell } from "@/components/dashboard/app-shell"
-import { GoalsScreen } from "@/components/dashboard/goals-screen"
+import { AppShell } from "@/components/dashboard/app-shell";
+import { GoalsScreen } from "@/components/dashboard/goals-screen";
 import {
   addGoalFundsAction,
   createGoalAction,
   deleteGoalAction,
   updateGoalAction,
-} from "@/app/goals/actions"
-import { listGoals } from "@/lib/finance/transactions"
+} from "@/app/goals/actions";
+import { listGoals } from "@/lib/finance/transactions";
 
 export default async function GoalsPage() {
-  const goals = await listGoals()
+  const goals = await listGoals();
 
   return (
     <AppShell>
@@ -21,5 +21,5 @@ export default async function GoalsPage() {
         updateGoalAction={updateGoalAction}
       />
     </AppShell>
-  )
+  );
 }

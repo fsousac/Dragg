@@ -49,10 +49,7 @@ export function PasswordRequirementsChecklist({
           const isMet = checks[requirement];
 
           return (
-            <li
-              className="flex items-center gap-2 text-xs"
-              key={requirement}
-            >
+            <li className="flex items-center gap-2 text-xs" key={requirement}>
               {isMet ? (
                 <Check
                   aria-hidden="true"

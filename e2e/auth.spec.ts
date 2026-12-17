@@ -39,12 +39,14 @@ test("signs up, signs out is not required, then signs back in with the same cred
 test("shows an error for invalid sign-in credentials", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByLabel("Email", { exact: true }).fill("no-such-user@example.com");
+  await page
+    .getByLabel("Email", { exact: true })
+    .fill("no-such-user@example.com");
   await page.locator("#auth-password").fill("WrongPassword1!");
   await page.getByRole("button", { name: "Sign in with email" }).click();
 
-  await expect(
-    page.getByText("Email or password is incorrect."),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Email or password is incorrect.")).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page).not.toHaveURL(/\/dashboard/);
 });

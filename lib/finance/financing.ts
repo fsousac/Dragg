@@ -114,6 +114,11 @@ export function solveImpliedMonthlyRate(
   installment: number,
   count: number,
 ) {
+  // Bounds the array below; callers already validate, CodeQL cannot see that.
+  if (!Number.isInteger(count) || count < 1 || count > 120) {
+    throw new FinancingError("invalid_count");
+  }
+
   const total = installment * count;
 
   if (total < financed - CENT_TOLERANCE) {
@@ -122,7 +127,10 @@ export function solveImpliedMonthlyRate(
 
   if (total <= financed + CENT_TOLERANCE) return 0;
 
-  return solveDiscountRate(financed, new Array<number>(count).fill(installment));
+  return solveDiscountRate(
+    financed,
+    new Array<number>(count).fill(installment),
+  );
 }
 
 type ScheduleInput = {
@@ -175,7 +183,11 @@ function stubbedFinanced(financed: number, rate: number, fraction: number) {
 }
 
 function periodInterest(input: ScheduleInput, base: number, number: number) {
-  return toCents(base * input.monthlyRate * (number === 1 ? (input.firstPeriodFraction ?? 1) : 1));
+  return toCents(
+    base *
+      input.monthlyRate *
+      (number === 1 ? (input.firstPeriodFraction ?? 1) : 1),
+  );
 }
 
 function sumBy<T>(items: T[], pick: (item: T) => number) {
@@ -187,12 +199,18 @@ function buildScheduleRows(financed: number, input: ScheduleInput) {
   const rate = input.monthlyRate;
   const linearPrincipal = toCents(financed / count);
   const fraction = input.firstPeriodFraction ?? 1;
-  const pricePmt = toCents(pricePayment(stubbedFinanced(financed, rate, fraction), rate, count));
+  const pricePmt = toCents(
+    pricePayment(stubbedFinanced(financed, rate, fraction), rate, count),
+  );
   const rows: FinancingScheduleRow[] = [];
   let balance = financed;
 
   for (let number = 1; number <= count; number += 1) {
-    const interest = periodInterest(input, input.system === "simple" ? financed : balance, number);
+    const interest = periodInterest(
+      input,
+      input.system === "simple" ? financed : balance,
+      number,
+    );
     const regularPrincipal =
       input.system === "price" ? toCents(pricePmt - interest) : linearPrincipal;
     // The last row absorbs the rounding residue, so the balance closes at 0.00.
@@ -210,7 +228,9 @@ function buildScheduleRows(financed: number, input: ScheduleInput) {
   return rows;
 }
 
-export function buildFinancingSchedule(input: ScheduleInput): FinancingSchedule {
+export function buildFinancingSchedule(
+  input: ScheduleInput,
+): FinancingSchedule {
   assertScheduleInput(input);
 
   const financed = toCents(input.principal - input.downPayment + input.fees);
@@ -416,7 +436,10 @@ const DAYS_PER_MONTH = 30;
 function daysBetween(from: string, to: string) {
   return Math.max(
     0,
-    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000),
+    Math.round(
+      (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+        86_400_000,
+    ),
   );
 }
 
@@ -430,7 +453,10 @@ export function getAccrual(breakdown: FinancingBreakdown, today: string) {
     .map((row) => row.date)
     .sort()
     .at(-1);
-  const days = Math.min(daysBetween(lastPayment ?? breakdown.startDate, today), DAYS_PER_MONTH);
+  const days = Math.min(
+    daysBetween(lastPayment ?? breakdown.startDate, today),
+    DAYS_PER_MONTH,
+  );
   const periods = days / DAYS_PER_MONTH;
   const { principal } = breakdown.outstanding;
   const { monthlyRate } = breakdown;
@@ -478,7 +504,15 @@ function amortizedTerm(
 // system, either smaller over the same term or as many as the old payment
 // needs. An empty list means the debt is paid off.
 export function buildAmortization(input: AmortizationInput) {
-  const { plan, outstandingPrincipal, accruedInterest, elapsedDays, amount, mode, installments } = input;
+  const {
+    plan,
+    outstandingPrincipal,
+    accruedInterest,
+    elapsedDays,
+    amount,
+    mode,
+    installments,
+  } = input;
   const principalPaid = toCents(amount - accruedInterest);
 
   if (
@@ -500,7 +534,9 @@ export function buildAmortization(input: AmortizationInput) {
     monthlyRate: toMonthlyRate(plan.rate, plan.ratePeriod, plan.interestSystem),
     system: plan.interestSystem,
     installmentCount:
-      mode === "term" ? amortizedTerm(plan, remaining, installments) : installments.count,
+      mode === "term"
+        ? amortizedTerm(plan, remaining, installments)
+        : installments.count,
     firstPeriodFraction: Math.max(0, 1 - elapsedDays / DAYS_PER_MONTH),
   }).rows;
 
@@ -519,7 +555,10 @@ function contractCet(plan: FinancingPlanRecord) {
     installmentCount: plan.installmentCount,
   });
 
-  return computeCet(plan.principal - plan.downPayment, rows.map((row) => row.payment));
+  return computeCet(
+    plan.principal - plan.downPayment,
+    rows.map((row) => row.payment),
+  );
 }
 
 export function buildFinancingBreakdown(
@@ -538,7 +577,9 @@ export function buildFinancingBreakdown(
       ? contractCet(plan)
       : computeCet(
           plan.principal - plan.downPayment,
-          breakdownRows.filter((row) => row.number != null).map((row) => row.payment),
+          breakdownRows
+            .filter((row) => row.number != null)
+            .map((row) => row.payment),
         ),
     totals: {
       principal: plan.principal,

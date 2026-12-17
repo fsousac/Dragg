@@ -21,7 +21,10 @@ type CurrencyInputProps = {
 // Display only: "." groups thousands, "," starts the cents. The stored and
 // submitted value stays a plain number.
 function formatGrouped(value: number) {
-  return value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return value.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 export function formatCurrencyInputValue(value: number) {
@@ -102,7 +105,9 @@ function handleCurrencyInputClick(e: React.MouseEvent<HTMLInputElement>) {
   input.setSelectionRange(input.value.length, input.value.length);
 }
 
-function createCurrencyInputFocusHandler(setIsFocused: (value: boolean) => void) {
+function createCurrencyInputFocusHandler(
+  setIsFocused: (value: boolean) => void,
+) {
   return (e: React.FocusEvent<HTMLInputElement>) => {
     setIsFocused(true);
     const input = e.currentTarget;
@@ -185,7 +190,8 @@ function CurrencyInputField({
   inputValue,
   handlers,
 }: CurrencyInputFieldProps) {
-  const { handleBlur, handleChange, handleClick, handleFocus, handleKeyDown } = handlers;
+  const { handleBlur, handleChange, handleClick, handleFocus, handleKeyDown } =
+    handlers;
 
   return (
     <div className="group relative min-w-0 overflow-hidden">
@@ -229,7 +235,12 @@ export function CurrencyInput({
 }: CurrencyInputProps) {
   const { digits, pushDigits } = useCurrencyDigits(value, onValueChange);
   const [isFocused, setIsFocused] = useState(false);
-  const handlers = useCurrencyInputHandlers({ digits, pushDigits, onValueChange, setIsFocused });
+  const handlers = useCurrencyInputHandlers({
+    digits,
+    pushDigits,
+    onValueChange,
+    setIsFocused,
+  });
 
   /* c8 ignore next */
   const inputValue = isFocused && !digits ? "0,00" : formatDigits(digits);

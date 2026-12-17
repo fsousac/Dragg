@@ -42,9 +42,19 @@ const {
   deleteSubscriptionOccurrences: vi.fn().mockResolvedValue(undefined),
   deleteTransaction: vi.fn().mockResolvedValue(undefined),
   getFinancingBreakdown: vi.fn().mockResolvedValue(null),
-  getFundingContext: vi.fn().mockResolvedValue({ totalSaved: 10, availableBalance: 5 }),
+  getFundingContext: vi
+    .fn()
+    .mockResolvedValue({ totalSaved: 10, availableBalance: 5 }),
   listGoals: vi.fn().mockResolvedValue([
-    { id: "g1", name: "Trip", icon: "✈️", color: "#fff", currentAmount: 1, targetAmount: 2, deadline: "2030-01-01" },
+    {
+      id: "g1",
+      name: "Trip",
+      icon: "✈️",
+      color: "#fff",
+      currentAmount: 1,
+      targetAmount: 2,
+      deadline: "2030-01-01",
+    },
   ]),
   previewInstallmentPrepayment: vi.fn().mockResolvedValue({
     count: 1,
@@ -231,7 +241,10 @@ describe("createSubscriptionAction / updateSubscriptionAction", () => {
     });
 
     expect(createSubscription).toHaveBeenCalledWith(
-      expect.objectContaining({ category: "cat-wants", paymentMethod: "pm-card" }),
+      expect.objectContaining({
+        category: "cat-wants",
+        paymentMethod: "pm-card",
+      }),
     );
     expect(revalidatePath).toHaveBeenCalledWith("/payments");
   });
@@ -261,7 +274,10 @@ describe("createSubscriptionAction / updateSubscriptionAction", () => {
     });
 
     expect(updateSubscription).toHaveBeenCalledWith(
-      expect.objectContaining({ category: "cat-wants", paymentMethod: "pm-card" }),
+      expect.objectContaining({
+        category: "cat-wants",
+        paymentMethod: "pm-card",
+      }),
     );
   });
 
@@ -344,20 +360,32 @@ describe("updateTransactionAction / deleteTransactionAction", () => {
     });
 
     expect(updateTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({ category: "cat-wants", paymentMethod: "pm-card" }),
+      expect.objectContaining({
+        category: "cat-wants",
+        paymentMethod: "pm-card",
+      }),
     );
   });
 
   it("passes the goal link (or its removal) through on update", async () => {
     const base = {
-      id: uuid, amount: 100, category: "", date: "2026-07-07",
-      description: "Updated", paymentMethod: "", type: "expense" as const,
+      id: uuid,
+      amount: 100,
+      category: "",
+      date: "2026-07-07",
+      description: "Updated",
+      paymentMethod: "",
+      type: "expense" as const,
     };
     const goalId = "11111111-1111-4111-8111-111111111111";
     await updateTransactionAction({ ...base, goalId });
-    expect(updateTransaction).toHaveBeenLastCalledWith(expect.objectContaining({ goalId }));
+    expect(updateTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ goalId }),
+    );
     await updateTransactionAction({ ...base, goalId: null });
-    expect(updateTransaction).toHaveBeenLastCalledWith(expect.objectContaining({ goalId: null }));
+    expect(updateTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ goalId: null }),
+    );
   });
 
   it("updates a transaction falling back to 'none' when blank", async () => {
@@ -439,44 +467,71 @@ describe("deleteSubscriptionOccurrencesAction", () => {
 describe("createTransactionAction — goal link", () => {
   const goalId = "11111111-1111-4111-8111-111111111111";
   const base = {
-    amount: 100, category: "", date: "2030-01-15", description: "Aporte",
-    installmentCount: 1, paymentMethod: "",
+    amount: 100,
+    category: "",
+    date: "2030-01-15",
+    description: "Aporte",
+    installmentCount: 1,
+    paymentMethod: "",
   };
 
   it("passes the goal through for an expense", async () => {
     await createTransactionAction({ ...base, type: "expense", goalId });
-    expect(createTransaction).toHaveBeenLastCalledWith(expect.objectContaining({ goalId }));
+    expect(createTransaction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ goalId }),
+    );
   });
 
   it("rejects a goal on an income", async () => {
-    await expect(createTransactionAction({ ...base, type: "income", goalId })).rejects.toThrow();
+    await expect(
+      createTransactionAction({ ...base, type: "income", goalId }),
+    ).rejects.toThrow();
   });
 
   it("lists goal options without amounts", async () => {
-    await expect(getGoalOptionsAction()).resolves.toEqual([{ id: "g1", name: "Trip", icon: "✈️" }]);
+    await expect(getGoalOptionsAction()).resolves.toEqual([
+      { id: "g1", name: "Trip", icon: "✈️" },
+    ]);
   });
 });
 
 describe("createTransactionAction — financing and savings", () => {
   const base = {
-    amount: 1000, category: "", date: "2030-01-15", description: "Notebook",
-    installmentCount: 12, paymentMethod: "", type: "expense" as const,
+    amount: 1000,
+    category: "",
+    date: "2030-01-15",
+    description: "Notebook",
+    installmentCount: 12,
+    paymentMethod: "",
+    type: "expense" as const,
   };
   const financing = {
-    operationType: "purchase" as const, interestSystem: "price" as const,
-    rateInputMode: "rate" as const, rate: 2, ratePeriod: "monthly" as const,
-    downPayment: 0, fees: 0,
+    operationType: "purchase" as const,
+    interestSystem: "price" as const,
+    rateInputMode: "rate" as const,
+    rate: 2,
+    ratePeriod: "monthly" as const,
+    downPayment: 0,
+    fees: 0,
   };
 
   it("lets savings exceed the price when financing adds interest", async () => {
-    await createTransactionAction({ ...base, savingsFundedAmount: 1134.7, financing });
+    await createTransactionAction({
+      ...base,
+      savingsFundedAmount: 1134.7,
+      financing,
+    });
     expect(createTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ savingsFundedAmount: 1134.7 }),
     );
   });
 
   it("passes financing and savings through", async () => {
-    await createTransactionAction({ ...base, savingsFundedAmount: 100, financing });
+    await createTransactionAction({
+      ...base,
+      savingsFundedAmount: 100,
+      financing,
+    });
     expect(createTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ savingsFundedAmount: 100, financing }),
     );
@@ -486,21 +541,53 @@ describe("createTransactionAction — financing and savings", () => {
     const partial = { ...financing, downPayment: undefined, fees: undefined };
     await createTransactionAction({ ...base, financing: partial as never });
     expect(createTransaction).toHaveBeenLastCalledWith(
-      expect.objectContaining({ financing: expect.objectContaining({ downPayment: 0, fees: 0 }) }),
+      expect.objectContaining({
+        financing: expect.objectContaining({ downPayment: 0, fees: 0 }),
+      }),
     );
   });
 
   it.each([
     ["financing on income", { type: "income" as const, financing }],
-    ["down payment ≥ amount", { financing: { ...financing, downPayment: 1000 } }],
-    ["installment mode with SAC", { financing: { ...financing, interestSystem: "sac" as const, rateInputMode: "installment" as const, installmentAmount: 100 } }],
-    ["installment mode without amount", { financing: { ...financing, rateInputMode: "installment" as const } }],
-    ["rate mode without rate", { financing: { ...financing, rate: undefined } }],
-    ["loan with down payment", { financing: { ...financing, operationType: "loan" as const, downPayment: 10 } }],
+    [
+      "down payment ≥ amount",
+      { financing: { ...financing, downPayment: 1000 } },
+    ],
+    [
+      "installment mode with SAC",
+      {
+        financing: {
+          ...financing,
+          interestSystem: "sac" as const,
+          rateInputMode: "installment" as const,
+          installmentAmount: 100,
+        },
+      },
+    ],
+    [
+      "installment mode without amount",
+      { financing: { ...financing, rateInputMode: "installment" as const } },
+    ],
+    [
+      "rate mode without rate",
+      { financing: { ...financing, rate: undefined } },
+    ],
+    [
+      "loan with down payment",
+      {
+        financing: {
+          ...financing,
+          operationType: "loan" as const,
+          downPayment: 10,
+        },
+      },
+    ],
     ["savings above amount", { savingsFundedAmount: 1001 }],
     ["unknown financing key", { financing: { ...financing, extra: 1 } }],
   ])("rejects %s", async (_label, override) => {
-    await expect(createTransactionAction({ ...base, ...override } as never)).rejects.toThrow();
+    await expect(
+      createTransactionAction({ ...base, ...override } as never),
+    ).rejects.toThrow();
   });
 });
 
@@ -510,25 +597,39 @@ describe("financing read actions", () => {
     await expect(
       getFinancingBreakdownAction("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"),
     ).resolves.toBeNull();
-    expect(getFinancingBreakdown).toHaveBeenCalledWith("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    expect(getFinancingBreakdown).toHaveBeenCalledWith(
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    );
   });
 
   it("returns the funding context", async () => {
-    await expect(getFundingContextAction()).resolves.toEqual({ totalSaved: 10, availableBalance: 5 });
+    await expect(getFundingContextAction()).resolves.toEqual({
+      totalSaved: 10,
+      availableBalance: 5,
+    });
   });
 });
 
 describe("replaceTransactionAction", () => {
   const transaction = {
-    amount: 1000, category: "", date: "2030-01-15", description: "Notebook",
-    installmentCount: 1, paymentMethod: "", type: "expense" as const,
+    amount: 1000,
+    category: "",
+    date: "2030-01-15",
+    description: "Notebook",
+    installmentCount: 1,
+    paymentMethod: "",
+    type: "expense" as const,
   };
 
   it("validates the id and the new definition, defaulting blank ids to 'none'", async () => {
     await replaceTransactionAction({ id: uuid, transaction });
     expect(replaceTransaction).toHaveBeenCalledWith(
       uuid,
-      expect.objectContaining({ category: "none", paymentMethod: "none", amount: 1000 }),
+      expect.objectContaining({
+        category: "none",
+        paymentMethod: "none",
+        amount: 1000,
+      }),
     );
     expect(revalidatePath).toHaveBeenCalledWith("/transactions");
   });
@@ -546,7 +647,10 @@ describe("replaceTransactionAction", () => {
 
   it.each([
     ["a bad id", { id: "bad", transaction }],
-    ["an invalid definition", { id: uuid, transaction: { ...transaction, amount: -1 } }],
+    [
+      "an invalid definition",
+      { id: uuid, transaction: { ...transaction, amount: -1 } },
+    ],
     ["unknown keys", { id: uuid, transaction, extra: 1 }],
   ])("rejects %s", async (_label, input) => {
     await expect(replaceTransactionAction(input as never)).rejects.toThrow();

@@ -1,6 +1,10 @@
 "use client";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export const CHIP_BASE_CLASS =
   "flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-all duration-200 cursor-pointer max-w-full";
@@ -31,7 +35,11 @@ export function ChoiceChips<T extends string>({
   return (
     <div>
       {hideLabel ? null : <span className={labelClassName}>{label}</span>}
-      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2 min-w-0 max-w-full">
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="flex flex-wrap gap-2 min-w-0 max-w-full"
+      >
         {options.map((option) => {
           const chip = (
             <button

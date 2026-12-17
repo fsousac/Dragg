@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   useTransition,
   type TransitionStartFunction,
@@ -67,6 +68,7 @@ import {
 import { useI18n } from "@/lib/i18n";
 
 type PaymentsScreenProps = {
+  readonly initialInvoiceId?: string;
   readonly categories: TransactionFormCategory[];
   readonly createInvoiceAdvancePaymentAction: (
     data: CreateInvoiceAdvancePaymentInput,
@@ -1399,7 +1401,7 @@ function useDueStatusHelpers({
     status === "next" ? t("common.next") : t("common.planned");
   const getDueStatusStyle = (status: "planned" | "next") =>
     status === "next"
-      ? "bg-yellow text-black"
+      ? "bg-warning text-accent-dark"
       : "bg-muted text-muted-foreground";
   const shouldShowDueBadge = (dateValue: string) => dateValue > today;
   const formatInvoicePurchaseCount = (count: number) =>
@@ -1634,6 +1636,20 @@ function InvoiceRowInfo({
           {" · "}
           {formatInvoicePurchaseCount(invoice.purchaseCount)}
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("payments.invoicePeriod")}:{" "}
+          <span className="text-foreground">
+            {formatDate(invoice.invoice.startsAt, {
+              day: "numeric",
+              month: "short",
+            })}
+            {" - "}
+            {formatDate(invoice.invoice.closingDate, {
+              day: "numeric",
+              month: "short",
+            })}
+          </span>
+        </p>
       </div>
     </div>
   );
@@ -1663,6 +1679,11 @@ function InvoiceRow({
         formatInvoicePurchaseCount={formatInvoicePurchaseCount}
       />
       <div className="flex items-center gap-3">
+        <Badge variant="outline">
+          {invoice.isOpen
+            ? t("payments.invoiceOpen")
+            : t("payments.invoiceClosed")}
+        </Badge>
         {shouldShowDueBadge(invoice.dueDate) ? (
           <Badge
             variant="secondary"
@@ -1729,7 +1750,9 @@ function SubscriptionDueBadge({
     <Badge
       variant="secondary"
       className={
-        status === "paused" ? "bg-yellow text-black" : getDueStatusStyle(status)
+        status === "paused"
+          ? "bg-warning text-accent-dark"
+          : getDueStatusStyle(status)
       }
     >
       {status === "paused" ? t("common.paused") : getDueStatusLabel(status)}
@@ -2036,6 +2059,19 @@ function PaymentsDueOverviewSection({
   );
 }
 
+// Pinned open/awaiting-payment invoices first, then the month's unpinned ones
+// (same id = same invoice, so it is never listed twice).
+function withPinnedInvoices(
+  pinned: PaymentInvoiceItem[],
+  monthly: PaymentInvoiceItem[],
+) {
+  const pinnedIds = new Set(pinned.map((invoice) => invoice.id));
+  return [
+    ...pinned,
+    ...monthly.filter((invoice) => !pinnedIds.has(invoice.id)),
+  ];
+}
+
 function usePaymentsScreenBaseState({
   categories,
   transactionPaymentMethods,
@@ -2048,10 +2084,14 @@ function usePaymentsScreenBaseState({
   const { formatCurrency, formatDate, t } = useI18n();
   const {
     bills,
-    invoices,
+    currentInvoices,
     subscriptions: dueSubscriptions,
     summary,
   } = paymentsDueData;
+  const invoices = withPinnedInvoices(
+    currentInvoices,
+    paymentsDueData.invoices,
+  );
   const tab = useSubscriptionTabState();
   const [isPending, startTransition] = useTransition();
   const paymentMethodForms = usePaymentMethodFormsState();
@@ -2086,6 +2126,27 @@ function usePaymentsScreenBaseState({
 
 type PaymentsScreenBaseState = ReturnType<typeof usePaymentsScreenBaseState>;
 
+// Deep link from Transactions -> Show next invoice: open that invoice once.
+function useOpenInitialInvoice(
+  { initialInvoiceId, paymentsDueData }: PaymentsScreenProps,
+  openInvoiceDialog: (invoice: PaymentInvoiceItem) => void,
+) {
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !initialInvoiceId) return;
+    const invoice = paymentsDueData.invoices.find(
+      (item) => item.id === initialInvoiceId,
+    );
+    if (!invoice) return;
+    opened.current = true;
+    openInvoiceDialog(invoice);
+    // Drop the param so a reload does not reopen an already-paid invoice.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("invoice");
+    window.history.replaceState(window.history.state, "", url);
+  }, [initialInvoiceId, paymentsDueData.invoices, openInvoiceDialog]);
+}
+
 function useInvoiceAndPaymentMethodHandlers({
   props,
   base,
@@ -2104,6 +2165,7 @@ function useInvoiceAndPaymentMethodHandlers({
       t: base.t,
       startTransition: base.startTransition,
     });
+  useOpenInitialInvoice(props, openInvoiceDialog);
 
   const {
     handleUpdatePaymentMethod,

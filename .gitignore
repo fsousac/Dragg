@@ -22,7 +22,6 @@ package-lock.json
 coverage/
 tsconfig.tsbuildinfo
 .DS_Store
-AGENTS.md
 **.csv
 **/.temp
 

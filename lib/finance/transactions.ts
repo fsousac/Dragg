@@ -389,6 +389,8 @@ export type PaymentInvoiceItem = {
   dueDate: string;
   id: string;
   invoice: CreditCardInvoiceDetails;
+  // Still accumulating purchases (today is inside the billing cycle).
+  isOpen: boolean;
   paidAmount: number;
   paymentMethodKey: string;
   purchaseCount: number;
@@ -416,6 +418,8 @@ export type PaymentsDueSummary = {
 
 export type PaymentsDueData = {
   bills: PaymentBillItem[];
+  // Open invoice + closed invoice awaiting payment, regardless of the month.
+  currentInvoices: PaymentInvoiceItem[];
   invoices: PaymentInvoiceItem[];
   subscriptions: SubscriptionOverviewItem[];
   summary: PaymentsDueSummary;
@@ -1378,6 +1382,39 @@ export async function listSubscriptionOverview(): Promise<
   return buildSubscriptionOverview(transactions, getTodayValue());
 }
 
+async function listCurrentInvoices(
+  today: string,
+  ctx: Awaited<ReturnType<typeof getUserContext>>,
+) {
+  const currentMonth = today.slice(0, 7);
+  // Invoices are keyed by due month; with due_day < closing_day the open
+  // invoice is due two months out, so look two months ahead. Look three
+  // months back so unpaid overdue invoices stay pinned.
+  // ponytail: one listTransactions per month and overdue older than three
+  // months is not pinned; fetch a single date range if either matters.
+  const months = [-3, -2, -1, 0, 1, 2].map((offset) =>
+    getMonthOffsetValue(currentMonth, offset),
+  );
+  const transactionsByMonth = await Promise.all(
+    months.map((month) =>
+      listTransactions({
+        includeCreditCardInvoices: true,
+        includeFuture: true,
+        month,
+        useFinancialMonth: false,
+        userContext: ctx,
+      }),
+    ),
+  );
+
+  // Fully paid invoices are never built (zero remaining balance), so every
+  // closed one here is still awaiting payment, overdue included.
+  return transactionsByMonth
+    .flatMap((transactions) => buildPaymentInvoices(transactions, today))
+    .filter((invoice) => invoice.isOpen || invoice.invoice.closingDate < today)
+    .sort((left, right) => left.dueDate.localeCompare(right.dueDate));
+}
+
 function buildPaymentInvoices(
   plannedTransactions: Transaction[],
   today: string,
@@ -1392,6 +1429,7 @@ function buildPaymentInvoices(
         dueDate: invoice.dueDate,
         id: transaction.id,
         invoice,
+        isOpen: invoice.startsAt <= today && today <= invoice.closingDate,
         paidAmount: invoice.paidAmount,
         paymentMethodKey: invoice.paymentMethodKey,
         purchaseCount: invoice.purchases.length,
@@ -1544,6 +1582,7 @@ export async function getPaymentsDueData(
   const today = getTodayValue();
 
   const invoices = buildPaymentInvoices(plannedTransactions, today);
+  const currentInvoices = await listCurrentInvoices(today, ctx);
   const groupedSubscriptions = groupSubscriptionTransactions(
     plannedTransactions,
     monthRange,
@@ -1561,6 +1600,7 @@ export async function getPaymentsDueData(
 
   return {
     bills,
+    currentInvoices,
     invoices,
     subscriptions: filteredSubscriptions,
     summary,
@@ -1569,10 +1609,7 @@ export async function getPaymentsDueData(
 
 // Expenses linked to a goal count once their date is reached, so editing or
 // deleting the transaction is reflected without touching goals.current_amount.
-async function sumLinkedGoalPayments(
-  supabase: SupabaseClient,
-  userId: string,
-) {
+async function sumLinkedGoalPayments(supabase: SupabaseClient, userId: string) {
   const { data, error } = await supabase
     .from("transactions")
     .select("goal_id, amount, principal_portion")
@@ -2044,7 +2081,11 @@ type FinancedRowsContext = {
   schedule: FinancingSchedule;
 };
 
-function buildFinancedRowBase({ resolved, userId, planId }: FinancedRowsContext) {
+function buildFinancedRowBase({
+  resolved,
+  userId,
+  planId,
+}: FinancedRowsContext) {
   return {
     category_id: resolved.categoryId,
     financing_plan_id: planId,
@@ -2126,7 +2167,11 @@ function buildFinancedTransactionRows(context: FinancedRowsContext) {
     context.financing.operationType === "loan"
       ? [
           {
-            ...buildFinancedPlainRow(context, context.resolved.amount, "income"),
+            ...buildFinancedPlainRow(
+              context,
+              context.resolved.amount,
+              "income",
+            ),
             category_id: null,
             principal_portion: null,
             interest_portion: null,
@@ -3081,7 +3126,10 @@ function resolveUpdateTransactionInput(
 }
 
 // Only expenses can feed a goal, so any other kind drops the link.
-function resolveGoalLinkUpdate(kind: DbTransactionKind, goalId?: string | null) {
+function resolveGoalLinkUpdate(
+  kind: DbTransactionKind,
+  goalId?: string | null,
+) {
   if (kind !== "expense") return { goal_id: null };
   return goalId === undefined ? {} : { goal_id: goalId };
 }
@@ -3089,13 +3137,24 @@ function resolveGoalLinkUpdate(kind: DbTransactionKind, goalId?: string | null) 
 export async function updateTransaction(input: UpdateTransactionInput) {
   const { createdAt, supabase, userId } = await getUserContext();
   assertUuid(input.id, "Transaction");
-  const { amount, date, description, categoryId, paymentMethodId, kind, goalId } =
-    resolveUpdateTransactionInput(input, createdAt);
+  const {
+    amount,
+    date,
+    description,
+    categoryId,
+    paymentMethodId,
+    kind,
+    goalId,
+  } = resolveUpdateTransactionInput(input, createdAt);
 
   await Promise.all([
     assertUserCategory(supabase, userId, categoryId),
     assertUserPaymentMethod(supabase, userId, paymentMethodId),
-    assertUserGoal(supabase, userId, kind === "expense" ? (goalId ?? null) : null),
+    assertUserGoal(
+      supabase,
+      userId,
+      kind === "expense" ? (goalId ?? null) : null,
+    ),
   ]);
 
   const { error } = await supabase
@@ -3337,14 +3396,18 @@ function toDebtPlanInput(plan: DebtPlanDbRow, rows: DebtDbRow[]) {
 
   return {
     id: plan.id,
-    description: first ? stripInstallmentSuffix(decryptDescription(first.description) ?? "") : "",
+    description: first
+      ? stripInstallmentSuffix(decryptDescription(first.description) ?? "")
+      : "",
     paymentMethodId: first?.payment_method_id ?? null,
     plan: toFinancingPlanRecord(plan),
     rows: rows.map(toFinancingRowRecord),
   };
 }
 
-export async function listDebtOverview(selectedMonth: string): Promise<DebtOverview> {
+export async function listDebtOverview(
+  selectedMonth: string,
+): Promise<DebtOverview> {
   const { supabase, userId } = await getUserContext();
   const empty = buildDebtOverview([], selectedMonth, getTodayValue());
 
@@ -3374,10 +3437,15 @@ export async function listDebtOverview(selectedMonth: string): Promise<DebtOverv
     throw new Error(`Unable to load financing rows: ${error.message}`);
   }
 
-  const rowsByPlan = Map.groupBy((rows ?? []) as DebtDbRow[], (row) => row.financing_plan_id);
+  const rowsByPlan = Map.groupBy(
+    (rows ?? []) as DebtDbRow[],
+    (row) => row.financing_plan_id,
+  );
 
   return buildDebtOverview(
-    (plans as DebtPlanDbRow[]).map((plan) => toDebtPlanInput(plan, rowsByPlan.get(plan.id) ?? [])),
+    (plans as DebtPlanDbRow[]).map((plan) =>
+      toDebtPlanInput(plan, rowsByPlan.get(plan.id) ?? []),
+    ),
     selectedMonth,
     getTodayValue(),
   );
@@ -3531,7 +3599,9 @@ function pickFutureInstallments(rows: PlanRowDb[], today: string) {
   const future = rows
     .filter(
       (row): row is FutureInstallment =>
-        row.kind === "expense" && row.installment_number != null && row.date > today,
+        row.kind === "expense" &&
+        row.installment_number != null &&
+        row.date > today,
     )
     .sort((left, right) => left.installment_number - right.installment_number);
 
@@ -3560,9 +3630,15 @@ function carrySavingsShare(
 // reshaped installments take theirs.
 async function assertAmortizationSavings(
   ctx: AuthenticatedUserContext,
-  { amount, slices, future }: { amount: number; slices: number[]; future: FutureInstallment[] },
+  {
+    amount,
+    slices,
+    future,
+  }: { amount: number; slices: number[]; future: FutureInstallment[] },
 ) {
-  const released = sumNumbers(future.map((row) => Number(row.savings_funded_amount)));
+  const released = sumNumbers(
+    future.map((row) => Number(row.savings_funded_amount)),
+  );
   const available = await getSavingsAvailableToFund(ctx);
 
   if (sumNumbers([amount, ...slices]) > toCents(available + released)) {
@@ -3667,7 +3743,11 @@ export async function amortizeDebt(rawInput: AmortizeDebtInput) {
   const plan = await loadFinancingPlanRecord(supabase, userId, input.planId);
   const planRows = await loadPlanRows(supabase, userId, input.planId);
   const future = pickFutureInstallments(planRows, today);
-  const breakdown = buildFinancingBreakdown(plan, planRows.map(toFinancingRowRecord), today);
+  const breakdown = buildFinancingBreakdown(
+    plan,
+    planRows.map(toFinancingRowRecord),
+    today,
+  );
   const accrual = getAccrual(breakdown, today);
   const { rows: schedule, ...paid } = buildAmortization({
     plan,
@@ -3687,12 +3767,23 @@ export async function amortizeDebt(rawInput: AmortizeDebtInput) {
   const slices = carrySavingsShare(future, schedule);
 
   if (input.source === "savings") {
-    await assertAmortizationSavings(ctx, { amount: input.amount, slices, future });
+    await assertAmortizationSavings(ctx, {
+      amount: input.amount,
+      slices,
+      future,
+    });
   }
 
   await replaceFutureInstallments(supabase, {
     oldIds: future.map((row) => row.id),
-    rows: buildAmortizationRows({ userId, input, future, paid, schedule, slices }),
+    rows: buildAmortizationRows({
+      userId,
+      input,
+      future,
+      paid,
+      schedule,
+      slices,
+    }),
   });
 }
 
@@ -4277,8 +4368,9 @@ async function getSavingsAvailableToFund(ctx: AuthenticatedUserContext) {
     throw new Error(`Unable to load committed savings: ${error.message}`);
   }
 
-  const committed = ((data ?? []) as { savings_funded_amount: number | string }[])
-    .reduce((sum, row) => sum + Number(row.savings_funded_amount), 0);
+  const committed = (
+    (data ?? []) as { savings_funded_amount: number | string }[]
+  ).reduce((sum, row) => sum + Number(row.savings_funded_amount), 0);
 
   return toCents(totalSaved - committed);
 }

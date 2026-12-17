@@ -1,8 +1,17 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 
-import { getFundingContextAction, getGoalOptionsAction } from "@/app/transactions/actions";
+import {
+  getFundingContextAction,
+  getGoalOptionsAction,
+} from "@/app/transactions/actions";
 import { ChoiceChips } from "@/components/dashboard/form-inputs/choice-chips";
 import { CurrencyInput } from "@/components/dashboard/form-inputs/currency-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -155,7 +164,11 @@ export function getFirstChargeFromBalance(
   installmentCount: number,
   advanced: AdvancedOptionsState,
 ) {
-  const installment = getReferenceInstallment(amount, installmentCount, advanced);
+  const installment = getReferenceInstallment(
+    amount,
+    installmentCount,
+    advanced,
+  );
   return toCents(installment * (1 - getSavingsShare(advanced)));
 }
 
@@ -177,7 +190,9 @@ export function advancedFromBreakdown(
       rateInputMode: plan.rateInputMode,
       rate: isInstallmentMode ? undefined : plan.rate,
       ratePeriod: plan.ratePeriod,
-      installmentAmount: isInstallmentMode ? firstInstallment?.payment : undefined,
+      installmentAmount: isInstallmentMode
+        ? firstInstallment?.payment
+        : undefined,
       downPayment: plan.downPayment,
       fees: plan.fees,
     },
@@ -290,8 +305,12 @@ function Choices<T extends string>(
   return <ChoiceChips {...props} labelClassName={useSectionLabelClass()} />;
 }
 
-function Money(props: Omit<React.ComponentProps<typeof CurrencyInput>, "labelClassName">) {
-  return <CurrencyInput {...props} labelClassName={useContext(LabelClassContext)} />;
+function Money(
+  props: Omit<React.ComponentProps<typeof CurrencyInput>, "labelClassName">,
+) {
+  return (
+    <CurrencyInput {...props} labelClassName={useContext(LabelClassContext)} />
+  );
 }
 
 function Hint({ children }: { readonly children: React.ReactNode }) {
@@ -312,7 +331,9 @@ function RateInput({ financing, setFinancing }: FinancingFieldProps) {
   const { t } = useI18n();
   // Kept as text so a partial "2," survives while typing.
   const [text, setText] = useState(
-    financing.rate === undefined ? "" : String(financing.rate).replace(".", ","),
+    financing.rate === undefined
+      ? ""
+      : String(financing.rate).replace(".", ","),
   );
 
   return (
@@ -367,7 +388,10 @@ const SYSTEM_HINT_KEYS = {
   sac: "transaction.advanced.systemSacHint",
 } as const;
 
-function InstallmentModeFields({ financing, setFinancing }: FinancingFieldProps) {
+function InstallmentModeFields({
+  financing,
+  setFinancing,
+}: FinancingFieldProps) {
   const { t } = useI18n();
 
   return (
@@ -376,7 +400,9 @@ function InstallmentModeFields({ financing, setFinancing }: FinancingFieldProps)
         id="financing-installment"
         label={t("transaction.advanced.installmentAmount")}
         value={financing.installmentAmount ?? 0}
-        onValueChange={(installmentAmount) => setFinancing({ installmentAmount })}
+        onValueChange={(installmentAmount) =>
+          setFinancing({ installmentAmount })
+        }
       />
       <ModeLink
         label={t("transaction.advanced.useRateInstead")}
@@ -390,7 +416,12 @@ function RateFields({ financing, setFinancing }: FinancingFieldProps) {
   const { t } = useI18n();
 
   if (financing.rateInputMode === "installment") {
-    return <InstallmentModeFields financing={financing} setFinancing={setFinancing} />;
+    return (
+      <InstallmentModeFields
+        financing={financing}
+        setFinancing={setFinancing}
+      />
+    );
   }
 
   return (
@@ -417,8 +448,14 @@ function RateFields({ financing, setFinancing }: FinancingFieldProps) {
             value={financing.ratePeriod}
             onChange={(ratePeriod) => setFinancing({ ratePeriod })}
             options={[
-              { value: "monthly", label: t("transaction.advanced.ratePeriodMonthly") },
-              { value: "annual", label: t("transaction.advanced.ratePeriodAnnual") },
+              {
+                value: "monthly",
+                label: t("transaction.advanced.ratePeriodMonthly"),
+              },
+              {
+                value: "annual",
+                label: t("transaction.advanced.ratePeriodAnnual"),
+              },
             ]}
           />
         </div>
@@ -463,7 +500,10 @@ function CostFields({ financing, setFinancing }: FinancingFieldProps) {
   );
 }
 
-function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">) {
+function FinancingFields({
+  value,
+  onChange,
+}: Pick<Props, "value" | "onChange">) {
   const { t } = useI18n();
   const financing = value.financing;
   const setFinancing = (patch: Partial<TransactionFinancingInput>) =>
@@ -476,7 +516,10 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
         value={financing.operationType}
         onChange={(operationType) => setFinancing({ operationType })}
         options={[
-          { value: "purchase", label: t("transaction.advanced.operationPurchase") },
+          {
+            value: "purchase",
+            label: t("transaction.advanced.operationPurchase"),
+          },
           { value: "loan", label: t("transaction.advanced.operationLoan") },
         ]}
       />
@@ -486,7 +529,10 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
   );
 }
 
-function hasFinancingInput(amount: number, financing: TransactionFinancingInput) {
+function hasFinancingInput(
+  amount: number,
+  financing: TransactionFinancingInput,
+) {
   const known =
     financing.rateInputMode === "installment"
       ? financing.installmentAmount
@@ -494,7 +540,11 @@ function hasFinancingInput(amount: number, financing: TransactionFinancingInput)
   return amount > 0 && known !== undefined && known > 0;
 }
 
-function FinancingPreview({ amount, installmentCount, value }: Omit<Props, "onChange">) {
+function FinancingPreview({
+  amount,
+  installmentCount,
+  value,
+}: Omit<Props, "onChange">) {
   const { t, formatCurrency, formatNumber } = useI18n();
 
   // Nothing to preview (or to complain about) until the key value is typed.
@@ -503,16 +553,29 @@ function FinancingPreview({ amount, installmentCount, value }: Omit<Props, "onCh
   const preview = tryResolvePreview(amount, installmentCount, value);
 
   if (!preview) {
-    return <p className="text-xs text-destructive">{t("transaction.advanced.previewError")}</p>;
+    return (
+      <p className="text-xs text-destructive">
+        {t("transaction.advanced.previewError")}
+      </p>
+    );
   }
 
   const rows = preview.schedule.rows;
   const percent = (rate: number) => `${formatNumber(rate * 100)}%`;
   const items: [string, string][] = [
     [t("transaction.advanced.firstPayment"), formatCurrency(rows[0].payment)],
-    [t("transaction.advanced.lastPayment"), formatCurrency(rows.at(-1)?.payment ?? 0)],
-    [t("transaction.advanced.totalInterest"), formatCurrency(preview.schedule.totals.interest)],
-    [t("transaction.advanced.totalPayable"), formatCurrency(preview.schedule.totals.payable)],
+    [
+      t("transaction.advanced.lastPayment"),
+      formatCurrency(rows.at(-1)?.payment ?? 0),
+    ],
+    [
+      t("transaction.advanced.totalInterest"),
+      formatCurrency(preview.schedule.totals.interest),
+    ],
+    [
+      t("transaction.advanced.totalPayable"),
+      formatCurrency(preview.schedule.totals.payable),
+    ],
     [
       t("transaction.advanced.cet"),
       `${percent(preview.cet.monthly)} ${t("transaction.advanced.perMonth")} · ${percent(preview.cet.annual)} ${t("transaction.advanced.perYear")}`,
@@ -538,16 +601,24 @@ function FinancingPreview({ amount, installmentCount, value }: Omit<Props, "onCh
   );
 }
 
-function SplitSlider({ amount, installmentCount, value, onChange }: Omit<Props, "labelClassName">) {
+function SplitSlider({
+  amount,
+  installmentCount,
+  value,
+  onChange,
+}: Omit<Props, "labelClassName">) {
   const { t, formatCurrency } = useI18n();
   const installment = getReferenceInstallment(amount, installmentCount, value);
   const maxCents = Math.round(installment * 100);
   const savingsPart = toCents(installment * value.savingsShare);
-  const suffix = installmentCount > 1 ? ` ${t("transaction.advanced.perInstallment")}` : "";
+  const suffix =
+    installmentCount > 1 ? ` ${t("transaction.advanced.perInstallment")}` : "";
 
   return (
     <div>
-      <span className={useSectionLabelClass()}>{t("transaction.advanced.splitLabel")}</span>
+      <span className={useSectionLabelClass()}>
+        {t("transaction.advanced.splitLabel")}
+      </span>
       <Slider
         aria-label={t("transaction.advanced.splitLabel")}
         className="cursor-pointer data-disabled:cursor-not-allowed"
@@ -557,19 +628,26 @@ function SplitSlider({ amount, installmentCount, value, onChange }: Omit<Props, 
         disabled={maxCents === 0}
         value={[Math.round(maxCents * value.savingsShare)]}
         onValueChange={([cents]) =>
-          onChange({ ...value, savingsShare: maxCents > 0 ? cents / maxCents : 0 })
+          onChange({
+            ...value,
+            savingsShare: maxCents > 0 ? cents / maxCents : 0,
+          })
         }
       />
       <div className="mt-2 flex justify-between gap-3 text-xs">
         <div>
-          <p className="text-muted-foreground">{t("transaction.advanced.fundingBalance")}</p>
+          <p className="text-muted-foreground">
+            {t("transaction.advanced.fundingBalance")}
+          </p>
           <p className="font-semibold tabular-nums">
             {formatCurrency(toCents(installment - savingsPart))}
             {suffix}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-muted-foreground">{t("transaction.advanced.fundingSavings")}</p>
+          <p className="text-muted-foreground">
+            {t("transaction.advanced.fundingSavings")}
+          </p>
           <p className="font-semibold tabular-nums">
             {formatCurrency(savingsPart)}
             {suffix}
@@ -597,14 +675,21 @@ function FundingFields({
           value={value.fundingMode}
           onChange={(fundingMode) => onChange({ ...value, fundingMode })}
           options={[
-            { value: "balance", label: t("transaction.advanced.fundingBalance") },
-            { value: "savings", label: t("transaction.advanced.fundingSavings") },
+            {
+              value: "balance",
+              label: t("transaction.advanced.fundingBalance"),
+            },
+            {
+              value: "savings",
+              label: t("transaction.advanced.fundingSavings"),
+            },
             { value: "split", label: t("transaction.advanced.fundingSplit") },
           ]}
         />
         {totalSaved === undefined ? null : (
           <Hint>
-            {t("transaction.advanced.savedTotalHint")}: <span>{formatCurrency(totalSaved)}</span>
+            {t("transaction.advanced.savedTotalHint")}:{" "}
+            <span>{formatCurrency(totalSaved)}</span>
           </Hint>
         )}
       </div>
@@ -635,13 +720,19 @@ function InterestFields({
         id="advanced-interest"
         label={t("transaction.advanced.interestToggle")}
         checked={value.interestEnabled}
-        onCheckedChange={(interestEnabled) => onChange({ ...value, interestEnabled })}
+        onCheckedChange={(interestEnabled) =>
+          onChange({ ...value, interestEnabled })
+        }
       />
       {value.interestEnabled ? (
         <>
           {installmentsField}
           <FinancingFields value={value} onChange={onChange} />
-          <FinancingPreview amount={amount} installmentCount={installmentCount} value={value} />
+          <FinancingPreview
+            amount={amount}
+            installmentCount={installmentCount}
+            value={value}
+          />
         </>
       ) : null}
     </>
@@ -662,7 +753,8 @@ function GoalFields({
   const { t } = useI18n();
   const labelClass = useSectionLabelClass();
   // A loan's installments repay the bank; they never feed a goal.
-  const isLoan = value.interestEnabled && value.financing.operationType === "loan";
+  const isLoan =
+    value.interestEnabled && value.financing.operationType === "loan";
 
   if (goals.length === 0 || isLoan) return null;
 
@@ -681,7 +773,9 @@ function GoalFields({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NO_GOAL}>{t("transaction.advanced.goalNone")}</SelectItem>
+          <SelectItem value={NO_GOAL}>
+            {t("transaction.advanced.goalNone")}
+          </SelectItem>
           {goals.map((goal) => (
             <SelectItem key={goal.id} value={goal.id}>
               {goal.icon} {goal.name}
@@ -704,7 +798,11 @@ export function TransactionAdvancedOptions({
   const { t } = useI18n();
   const context = useFundingContext(value.enabled);
   const goals = useGoalOptions(value.enabled);
-  const firstCharge = getFirstChargeFromBalance(amount, installmentCount, value);
+  const firstCharge = getFirstChargeFromBalance(
+    amount,
+    installmentCount,
+    value,
+  );
 
   return (
     <LabelClassContext.Provider value={labelClassName}>
@@ -734,7 +832,9 @@ export function TransactionAdvancedOptions({
           <GoalFields goals={goals} value={value} onChange={onChange} />
           {context && firstCharge > context.availableBalance ? (
             <Alert>
-              <AlertDescription>{t("transaction.advanced.balanceAlert")}</AlertDescription>
+              <AlertDescription>
+                {t("transaction.advanced.balanceAlert")}
+              </AlertDescription>
             </Alert>
           ) : null}
         </CollapsibleContent>

@@ -55,7 +55,10 @@ vi.mock("@/lib/i18n", () => ({
   }),
 }));
 
-async function selectType(user: ReturnType<typeof userEvent.setup>, label: string) {
+async function selectType(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+) {
   await user.click(screen.getByRole("combobox"));
   const listbox = await screen.findByRole("listbox");
   await user.click(within(listbox).getByText(label));
@@ -93,7 +96,11 @@ describe("NewPaymentMethodDialog", () => {
   it("shows credit-only fields when type is credit and hides them otherwise", async () => {
     const user = userEvent.setup();
     render(
-      <NewPaymentMethodDialog createPaymentMethodAction={vi.fn()} open onOpenChange={vi.fn()} />,
+      <NewPaymentMethodDialog
+        createPaymentMethodAction={vi.fn()}
+        open
+        onOpenChange={vi.fn()}
+      />,
     );
 
     expect(screen.queryByText("Credit limit")).not.toBeInTheDocument();
@@ -199,8 +206,12 @@ describe("NewPaymentMethodDialog", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. Main card"), {
       target: { value: "Credit Card" },
     });
-    fireEvent.change(screen.getByPlaceholderText("7"), { target: { value: "5" } });
-    fireEvent.change(screen.getByPlaceholderText("14"), { target: { value: "20" } });
+    fireEvent.change(screen.getByPlaceholderText("7"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("14"), {
+      target: { value: "20" },
+    });
 
     fireEvent.click(screen.getByText("Create"));
 
@@ -254,7 +265,10 @@ describe("NewPaymentMethodDialog", () => {
         }),
     );
     render(
-      <NewPaymentMethodDialog createPaymentMethodAction={createPaymentMethodAction} open />,
+      <NewPaymentMethodDialog
+        createPaymentMethodAction={createPaymentMethodAction}
+        open
+      />,
     );
 
     fireEvent.change(screen.getByPlaceholderText("e.g. Main card"), {
@@ -279,7 +293,9 @@ describe("NewPaymentMethodDialog", () => {
   it("shows an error toast, logs the error, and re-enables the submit button when the action rejects", async () => {
     const error = new Error("network down");
     const createPaymentMethodAction = vi.fn().mockRejectedValue(error);
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     render(
       <NewPaymentMethodDialog
@@ -295,7 +311,10 @@ describe("NewPaymentMethodDialog", () => {
     fireEvent.click(screen.getByText("Create"));
 
     await vi.waitFor(() => {
-      expect(consoleErrorSpy).toHaveBeenCalledWith("Error creating payment method:", error);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "Error creating payment method:",
+        error,
+      );
     });
     expect(toast.error).toHaveBeenCalledWith("Could not create payment method");
 
@@ -335,10 +354,16 @@ describe("NewPaymentMethodDialog", () => {
       target: { value: "Leftover name" },
     });
     await selectType(user, "transaction.paymentMethods.credit");
-    fireEvent.change(screen.getByPlaceholderText("7"), { target: { value: "9" } });
-    fireEvent.change(screen.getByPlaceholderText("14"), { target: { value: "18" } });
+    fireEvent.change(screen.getByPlaceholderText("7"), {
+      target: { value: "9" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("14"), {
+      target: { value: "18" },
+    });
 
-    expect(screen.getByPlaceholderText("e.g. Main card")).toHaveValue("Leftover name");
+    expect(screen.getByPlaceholderText("e.g. Main card")).toHaveValue(
+      "Leftover name",
+    );
 
     fireEvent.click(screen.getByText("Cancel"));
     expect(screen.queryByText("New payment method")).not.toBeInTheDocument();

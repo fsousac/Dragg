@@ -195,7 +195,12 @@ function baseProps(overrides: Partial<ScreenProps> = {}): ScreenProps {
     deleteInstallmentsAction: vi.fn().mockResolvedValue(undefined),
     deleteSubscriptionOccurrencesAction: vi.fn().mockResolvedValue(undefined),
     deleteTransactionAction: vi.fn().mockResolvedValue(undefined),
-    monthlySummary: { totalIncome: 0, totalExpenses: 0, totalSavings: 0, totalSavingsFunded: 0 },
+    monthlySummary: {
+      totalIncome: 0,
+      totalExpenses: 0,
+      totalSavings: 0,
+      totalSavingsFunded: 0,
+    },
     nextInvoiceTransactions: [] as Transaction[],
     paymentMethods,
     previewInstallmentPrepaymentAction: vi.fn(),
@@ -834,6 +839,38 @@ describe("Transaction details dialog - invoice view", () => {
     });
   }
 
+  it("links the next invoice to its advance payment flow on Payments", () => {
+    renderScreen({
+      nextInvoiceTransactions: [buildInvoiceTransaction()],
+      showNextInvoice: true,
+    });
+
+    const link = screen.getByRole("link", {
+      name: "screen.transactions.advancePayment",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      `/payments?month=${today.slice(0, 7)}&invoice=tx-invoice`,
+    );
+  });
+
+  it("exposes the advance payment action inside the next invoice details", async () => {
+    const user = userEvent.setup();
+    renderScreen({
+      nextInvoiceTransactions: [buildInvoiceTransaction()],
+      showNextInvoice: true,
+    });
+
+    await user.click(screen.getByText("Invoice for data.paymentMethod.card"));
+    const link = within(screen.getByRole("dialog")).getByRole("link", {
+      name: "screen.transactions.advancePayment",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      `/payments?month=${today.slice(0, 7)}&invoice=tx-invoice`,
+    );
+  });
+
   it("opens the installment purchase from the invoice, then returns to the invoice on cancel", async () => {
     const user = userEvent.setup();
     renderScreen({
@@ -989,68 +1026,61 @@ describe("Transaction details dialog - invoice view", () => {
 });
 
 describe("Transaction details dialog - edit mode", () => {
-  it(
-    "updates amount, description, date, category, payment method and notes fields, then saves them all",
-    async () => {
-      const user = userEvent.setup();
-      const plainTx = makeTransaction({
+  it("updates amount, description, date, category, payment method and notes fields, then saves them all", async () => {
+    const user = userEvent.setup();
+    const plainTx = makeTransaction({
+      id: "tx-edit",
+      date: "2026-07-01",
+      descriptionKey: "Edit me",
+      categoryId: "cat-wants",
+      paymentMethodId: "pm-card",
+      notes: "old notes",
+      amount: -50,
+    });
+    const updateTransactionAction = vi.fn().mockResolvedValue(undefined);
+    renderScreen({ transactions: [plainTx], updateTransactionAction });
+
+    await user.click(getRowOpenButton("Edit me"));
+    const dialog = await screen.findByRole("dialog");
+
+    const amountInput = within(dialog).getByLabelText("Transaction amount");
+    fireChange(amountInput, "5000");
+
+    const descriptionInput = within(dialog).getByLabelText("Description");
+    await user.clear(descriptionInput);
+    await user.type(descriptionInput, "Updated description");
+
+    const dateInput = within(dialog).getByLabelText("Transaction date");
+    fireChange(dateInput, "2026-07-15");
+
+    await user.click(within(dialog).getByLabelText("Category"));
+    let listbox = await screen.findByRole("listbox");
+    await user.click(within(listbox).getByText("Rent"));
+
+    await user.click(within(dialog).getByLabelText("Payment method"));
+    listbox = await screen.findByRole("listbox");
+    await user.click(within(listbox).getByText("Payment method"));
+
+    const notesInput = within(dialog).getByLabelText("Notes");
+    await user.clear(notesInput);
+    await user.type(notesInput, "new notes");
+
+    await user.click(within(dialog).getByText("Save changes"));
+
+    await vi.waitFor(() => {
+      expect(updateTransactionAction).toHaveBeenCalledWith({
+        amount: 50,
+        category: "cat-needs",
+        date: "2026-07-15",
+        description: "Updated description",
+        goalId: null,
         id: "tx-edit",
-        date: "2026-07-01",
-        descriptionKey: "Edit me",
-        categoryId: "cat-wants",
-        paymentMethodId: "pm-card",
-        notes: "old notes",
-        amount: -50,
+        notes: "new notes",
+        paymentMethod: "none",
+        type: "expense",
       });
-      const updateTransactionAction = vi.fn().mockResolvedValue(undefined);
-      renderScreen({ transactions: [plainTx], updateTransactionAction });
-
-      await user.click(getRowOpenButton("Edit me"));
-      const dialog = await screen.findByRole("dialog");
-
-      const amountInput = within(dialog).getByLabelText("Transaction amount");
-      fireChange(amountInput, "5000");
-
-      const descriptionInput = within(dialog).getByLabelText("Description");
-      await user.clear(descriptionInput);
-      await user.type(descriptionInput, "Updated description");
-
-      const dateInput = within(dialog).getByLabelText("Transaction date");
-      fireChange(dateInput, "2026-07-15");
-
-      await user.click(within(dialog).getByLabelText("Category"));
-      let listbox = await screen.findByRole("listbox");
-      await user.click(within(listbox).getByText("Rent"));
-
-      await user.click(within(dialog).getByLabelText("Payment method"));
-      listbox = await screen.findByRole("listbox");
-      await user.click(within(listbox).getByText("Payment method"));
-
-      const notesInput = within(dialog).getByLabelText("Notes");
-      await user.clear(notesInput);
-      await user.type(notesInput, "new notes");
-
-      await user.click(within(dialog).getByText("Save changes"));
-
-      await vi.waitFor(() => {
-        expect(updateTransactionAction).toHaveBeenCalledWith({
-          amount: 50,
-          category: "cat-needs",
-          date: "2026-07-15",
-          description: "Updated description",
-          goalId: null,
-          id: "tx-edit",
-          notes: "new notes",
-          paymentMethod: "none",
-          type: "expense",
-        });
-      });
-    },
-    // Six sequential real-timer userEvent interactions (type x2,
-    // click-through comboboxes x2) can exceed the default 10s testTimeout
-    // under CPU contention (e.g. the full suite running under coverage).
-    20_000,
-  );
+    });
+  }, 20_000); // under CPU contention (e.g. the full suite running under coverage). // click-through comboboxes x2) can exceed the default 10s testTimeout // Six sequential real-timer userEvent interactions (type x2,
 
   it("saves changes successfully: calls updateTransactionAction, closes, and refreshes", async () => {
     const user = userEvent.setup();

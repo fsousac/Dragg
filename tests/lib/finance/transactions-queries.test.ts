@@ -78,8 +78,10 @@ function qb(response: { data?: unknown; error?: unknown }) {
     select: chain,
     single: chain,
     update: chain,
-    then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
-      Promise.resolve(response).then(resolve, reject),
+    then: (
+      resolve: (value: unknown) => void,
+      reject: (reason: unknown) => void,
+    ) => Promise.resolve(response).then(resolve, reject),
   });
   return builder;
 }
@@ -263,10 +265,7 @@ describe("listCategoryOverview", () => {
   });
 
   it("returns an empty array when there are no categories, without an explicit userContext", async () => {
-    setup([
-      qb({ data: null, error: null }),
-      qb({ data: [], error: null }),
-    ]);
+    setup([qb({ data: null, error: null }), qb({ data: [], error: null })]);
 
     await expect(listCategoryOverview(CURRENT_MONTH)).resolves.toEqual([]);
   });
@@ -424,6 +423,23 @@ describe("listSubscriptionOverview", () => {
   });
 });
 
+// getPaymentsDueData also lists the current month and the next two for the
+// pinned open/closed invoices: three concurrent listTransactions calls, so all
+// row queries are issued before any advanced-installments query.
+// Months listCurrentInvoices reads: three back for overdue, current, two ahead.
+const CURRENT_INVOICE_MONTHS = 6;
+
+function currentInvoiceQueries(rows: unknown[] = []) {
+  return [
+    ...Array.from({ length: CURRENT_INVOICE_MONTHS }, () =>
+      qb({ data: rows, error: null }),
+    ),
+    ...Array.from({ length: CURRENT_INVOICE_MONTHS }, () =>
+      qb({ data: [], error: null }),
+    ),
+  ];
+}
+
 describe("getPaymentsDueData", () => {
   const pmCreditId = "77777777-7777-4777-8777-777777777777";
   const pmGymId = "88888888-8888-4888-8888-888888888888";
@@ -570,6 +586,7 @@ describe("getPaymentsDueData", () => {
     const ctx = makeCtx([
       qb({ data: rows, error: null }),
       qb({ data: [], error: null }),
+      ...currentInvoiceQueries(),
     ]);
 
     const result = await getPaymentsDueData(CURRENT_MONTH, ctx);
@@ -594,6 +611,130 @@ describe("getPaymentsDueData", () => {
     expect(result.summary.totalInvoices).toBe(100);
     expect(result.summary.totalBills).toBe(125);
     expect(result.summary.nextDueDate).not.toBeNull();
+  });
+
+  it("pins the closed upcoming invoice and the open invoice regardless of the selected month", async () => {
+    const card = {
+      id: pmCreditId,
+      name: "Visa",
+      type: "credit",
+      closing_day: 10,
+      due_day: 20,
+    };
+    const rows = [
+      // Day 5 -> closed invoice due on the 20th of this month (today is the 15th).
+      txRow({
+        id: "tx-closed",
+        date: `${CURRENT_MONTH}-05`,
+        amount: 100,
+        payment_method_id: pmCreditId,
+        payment_methods: card,
+      }),
+      // Day 12 -> still accumulating on the open invoice due next month.
+      txRow({
+        id: "tx-open",
+        date: `${CURRENT_MONTH}-12`,
+        amount: 40,
+        payment_method_id: pmCreditId,
+        payment_methods: card,
+      }),
+    ];
+    const ctx = makeCtx([
+      qb({ data: [], error: null }),
+      qb({ data: [], error: null }),
+      ...currentInvoiceQueries(rows),
+    ]);
+
+    // A month with no invoices of its own still shows both pinned invoices.
+    const result = await getPaymentsDueData("2000-01", ctx);
+
+    expect(result.invoices).toHaveLength(0);
+    expect(result.currentInvoices.map((invoice) => invoice.isOpen)).toEqual([
+      false,
+      true,
+    ]);
+    expect(result.currentInvoices.map((invoice) => invoice.amount)).toEqual([
+      100, 40,
+    ]);
+    expect(result.currentInvoices[0].dueDate).toBe(`${CURRENT_MONTH}-20`);
+    expect(result.currentInvoices[0].invoice.closingDate).toBe(
+      `${CURRENT_MONTH}-09`,
+    );
+    expect(result.currentInvoices[0].status).toBe("planned");
+    expect(result.currentInvoices[0].paidAmount).toBe(0);
+    expect(result.currentInvoices[1].invoice.startsAt).toBe(
+      `${CURRENT_MONTH}-10`,
+    );
+    expect(
+      result.currentInvoices[1].dueDate.localeCompare(
+        result.currentInvoices[0].dueDate,
+      ),
+    ).toBe(1);
+  });
+
+  it("pins an unpaid invoice that was due in a previous month", async () => {
+    const card = {
+      id: pmCreditId,
+      name: "Visa",
+      type: "credit",
+      closing_day: 10,
+      due_day: 20,
+    };
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+    const rows = [
+      txRow({
+        id: "tx-overdue",
+        date: `${lastMonth}-05`,
+        amount: 70,
+        payment_method_id: pmCreditId,
+        payment_methods: card,
+      }),
+    ];
+    const ctx = makeCtx([
+      qb({ data: [], error: null }),
+      qb({ data: [], error: null }),
+      ...currentInvoiceQueries(rows),
+    ]);
+
+    const result = await getPaymentsDueData("2000-01", ctx);
+
+    expect(result.currentInvoices).toHaveLength(1);
+    expect(result.currentInvoices[0].dueDate).toBe(`${lastMonth}-20`);
+    expect(result.currentInvoices[0].isOpen).toBe(false);
+    expect(result.currentInvoices[0].amount).toBe(70);
+  });
+
+  it("pins the open invoice due two months out when due_day < closing_day", async () => {
+    // Closes on the 12th, due on the 5th: today (15th) sits in the cycle that
+    // closes next month and is due the month after.
+    const card = {
+      id: pmCreditId,
+      name: "Visa",
+      type: "credit",
+      closing_day: 12,
+      due_day: 5,
+    };
+    const rows = [
+      txRow({
+        id: "tx-open",
+        date: `${CURRENT_MONTH}-14`,
+        amount: 30,
+        payment_method_id: pmCreditId,
+        payment_methods: card,
+      }),
+    ];
+    const ctx = makeCtx([
+      qb({ data: [], error: null }),
+      qb({ data: [], error: null }),
+      ...currentInvoiceQueries(rows),
+    ]);
+
+    const result = await getPaymentsDueData("2000-01", ctx);
+
+    expect(result.currentInvoices).toHaveLength(1);
+    expect(result.currentInvoices[0].isOpen).toBe(true);
+    expect(result.currentInvoices[0].amount).toBe(30);
   });
 
   it("sorts multiple invoices by due date and marks a far-future bill as 'planned'", async () => {
@@ -653,6 +794,7 @@ describe("getPaymentsDueData", () => {
     const ctx = makeCtx([
       qb({ data: rows, error: null }),
       qb({ data: [], error: null }),
+      ...currentInvoiceQueries(),
     ]);
 
     const result = await getPaymentsDueData(CURRENT_MONTH, ctx);
@@ -666,12 +808,14 @@ describe("getPaymentsDueData", () => {
     setup([
       qb({ data: [], error: null }),
       qb({ data: [], error: null }),
+      ...currentInvoiceQueries(),
     ]);
 
     const result = await getPaymentsDueData(CURRENT_MONTH);
 
     expect(result).toEqual({
       bills: [],
+      currentInvoices: [],
       invoices: [],
       subscriptions: [],
       summary: {
@@ -697,7 +841,10 @@ describe("listGoals", () => {
   };
 
   it("returns mapped goals on success", async () => {
-    setup([qb({ data: [goalRow], error: null }), qb({ data: [], error: null })]);
+    setup([
+      qb({ data: [goalRow], error: null }),
+      qb({ data: [], error: null }),
+    ]);
 
     await expect(listGoals()).resolves.toEqual([
       {
@@ -719,7 +866,11 @@ describe("listGoals", () => {
   });
 
   it("adds linked payments (principal only when financed) and caps at the target", async () => {
-    const other = { ...goalRow, id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", target_amount: 300 };
+    const other = {
+      ...goalRow,
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      target_amount: 300,
+    };
     setup([
       qb({ data: [goalRow, other], error: null }),
       qb({
@@ -742,11 +893,16 @@ describe("listGoals", () => {
       qb({ data: [goalRow], error: null }),
       qb({ data: null, error: { message: "boom" } }),
     ]);
-    await expect(listGoals()).rejects.toThrow("Unable to load goal payments: boom");
+    await expect(listGoals()).rejects.toThrow(
+      "Unable to load goal payments: boom",
+    );
   });
 
   it("treats a null payments result as no linked payments", async () => {
-    setup([qb({ data: [goalRow], error: null }), qb({ data: null, error: null })]);
+    setup([
+      qb({ data: [goalRow], error: null }),
+      qb({ data: null, error: null }),
+    ]);
     const [goal] = await listGoals();
     expect(goal.currentAmount).toBe(250);
   });
@@ -757,9 +913,7 @@ describe("listGoals", () => {
   });
 
   it("throws for any other query error", async () => {
-    setup([
-      qb({ data: null, error: { code: "500", message: "boom" } }),
-    ]);
+    setup([qb({ data: null, error: { code: "500", message: "boom" } })]);
     await expect(listGoals()).rejects.toThrow("Unable to load goals: boom");
   });
 });
@@ -807,9 +961,9 @@ describe("getTransactionFormOptions", () => {
     const options = await getTransactionFormOptions({ userContext: ctx });
 
     expect(options.categories).toHaveLength(2);
-    expect(options.categories.find((c) => c.id === category.id)?.monthlyLimit).toBe(
-      500,
-    );
+    expect(
+      options.categories.find((c) => c.id === category.id)?.monthlyLimit,
+    ).toBe(500);
     expect(
       options.categories.find((c) => c.id === categoryNoLimit.id)?.monthlyLimit,
     ).toBe(0);
@@ -825,15 +979,18 @@ describe("getTransactionFormOptions", () => {
   });
 
   it("returns sentinel 'none' options when there are no categories or payment methods, without options", async () => {
-    setup([
-      qb({ data: [], error: null }),
-      qb({ data: [], error: null }),
-    ]);
+    setup([qb({ data: [], error: null }), qb({ data: [], error: null })]);
 
     const options = await getTransactionFormOptions();
 
     expect(options.categories).toEqual([
-      { group: "wants", id: "none", icon: "🏷️", label: "none", monthlyLimit: 0 },
+      {
+        group: "wants",
+        id: "none",
+        icon: "🏷️",
+        label: "none",
+        monthlyLimit: 0,
+      },
     ]);
     expect(options.paymentMethods).toEqual([
       { id: "none", label: "none", type: "cash" },

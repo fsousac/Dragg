@@ -34,7 +34,8 @@ const translations: Record<string, string> = {
   "auth.signInDescription": "Sign in with Google or your email and password.",
   "auth.signInWithEmail": "Sign in with email",
   "auth.signUp": "Sign up",
-  "auth.signUpDescription": "Create an account with your name, email, and password.",
+  "auth.signUpDescription":
+    "Create an account with your name, email, and password.",
   "auth.termsOfUse": "Terms of Use",
   "screen.settings.firstName": "First Name",
   "screen.settings.lastName": "Last Name",

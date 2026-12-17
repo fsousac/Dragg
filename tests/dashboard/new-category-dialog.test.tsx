@@ -18,7 +18,11 @@ beforeAll(() => {
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: () => refresh() }),
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: () => refresh(),
+  }),
 }));
 
 vi.mock("sonner", () => ({
@@ -80,7 +84,11 @@ describe("NewCategoryDialog", () => {
 
   it("renders already open via the controlled open prop", () => {
     render(
-      <NewCategoryDialog open createCategoryAction={vi.fn()} onOpenChange={vi.fn()} />,
+      <NewCategoryDialog
+        open
+        createCategoryAction={vi.fn()}
+        onOpenChange={vi.fn()}
+      />,
     );
 
     expect(screen.getByText("New category")).toBeInTheDocument();
@@ -202,7 +210,11 @@ describe("NewCategoryDialog", () => {
   it("shows a validation error toast and does not call the create action when the name is empty", () => {
     const createCategoryAction = vi.fn();
     render(
-      <NewCategoryDialog open createCategoryAction={createCategoryAction} onOpenChange={vi.fn()} />,
+      <NewCategoryDialog
+        open
+        createCategoryAction={createCategoryAction}
+        onOpenChange={vi.fn()}
+      />,
     );
 
     fireEvent.click(screen.getByText("Create"));
@@ -214,7 +226,11 @@ describe("NewCategoryDialog", () => {
   it("shows a validation error when the name is whitespace-only and there is no category name fallback", () => {
     const createCategoryAction = vi.fn();
     render(
-      <NewCategoryDialog open createCategoryAction={createCategoryAction} onOpenChange={vi.fn()} />,
+      <NewCategoryDialog
+        open
+        createCategoryAction={createCategoryAction}
+        onOpenChange={vi.fn()}
+      />,
     );
 
     fireEvent.change(screen.getByPlaceholderText("e.g. Groceries"), {
@@ -300,10 +316,16 @@ describe("NewCategoryDialog", () => {
   it("logs and shows an error toast when createCategoryAction rejects, then re-enables the form", async () => {
     const error = new Error("network down");
     const createCategoryAction = vi.fn().mockRejectedValue(error);
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     render(
-      <NewCategoryDialog open createCategoryAction={createCategoryAction} onOpenChange={vi.fn()} />,
+      <NewCategoryDialog
+        open
+        createCategoryAction={createCategoryAction}
+        onOpenChange={vi.fn()}
+      />,
     );
 
     fireEvent.change(screen.getByPlaceholderText("e.g. Groceries"), {
@@ -312,7 +334,10 @@ describe("NewCategoryDialog", () => {
     fireEvent.click(screen.getByText("Create"));
 
     await vi.waitFor(() => {
-      expect(consoleErrorSpy).toHaveBeenCalledWith("Error saving category:", error);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "Error saving category:",
+        error,
+      );
     });
     expect(toast.error).toHaveBeenCalledWith("Could not create category");
     await vi.waitFor(() => {
@@ -325,7 +350,9 @@ describe("NewCategoryDialog", () => {
   it("logs and shows an error toast when updateCategoryAction rejects", async () => {
     const error = new Error("update failed");
     const updateCategoryAction = vi.fn().mockRejectedValue(error);
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     render(
       <NewCategoryDialog
@@ -346,7 +373,10 @@ describe("NewCategoryDialog", () => {
     fireEvent.click(screen.getByText("Update"));
 
     await vi.waitFor(() => {
-      expect(consoleErrorSpy).toHaveBeenCalledWith("Error saving category:", error);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "Error saving category:",
+        error,
+      );
     });
     expect(toast.error).toHaveBeenCalledWith("Could not update category");
 
@@ -355,7 +385,11 @@ describe("NewCategoryDialog", () => {
 
   it("toggles the selected emoji when a different one is clicked", () => {
     render(
-      <NewCategoryDialog open createCategoryAction={vi.fn()} onOpenChange={vi.fn()} />,
+      <NewCategoryDialog
+        open
+        createCategoryAction={vi.fn()}
+        onOpenChange={vi.fn()}
+      />,
     );
 
     const defaultButton = screen.getByLabelText("Outros");
@@ -377,7 +411,11 @@ describe("NewCategoryDialog", () => {
     const createCategoryAction = vi.fn().mockResolvedValue(undefined);
 
     render(
-      <NewCategoryDialog open createCategoryAction={createCategoryAction} onOpenChange={vi.fn()} />,
+      <NewCategoryDialog
+        open
+        createCategoryAction={createCategoryAction}
+        onOpenChange={vi.fn()}
+      />,
     );
 
     await user.click(screen.getByRole("combobox"));

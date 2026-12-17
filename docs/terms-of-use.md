@@ -57,6 +57,6 @@ Questions about these Terms can be raised as a [GitHub issue](https://github.com
 
 ## Terms version history
 
-| Version | Date | Change |
-|---|---|---|
+| Version     | Date       | Change                                                                                    |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------- |
 | 0.1.0-draft | 2026-07-18 | Initial draft, pending maintainer review, created alongside the sign-up consent checkbox. |

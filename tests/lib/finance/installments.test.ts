@@ -96,7 +96,9 @@ describe("installment helpers", () => {
     ]);
 
     expect(groups.get("group-1")).toHaveLength(1);
-    expect([...groups.values()].flat()).not.toContainEqual({ id: "standalone" });
+    expect([...groups.values()].flat()).not.toContainEqual({
+      id: "standalone",
+    });
   });
 
   it("keeps groups separated by installment group id", () => {
@@ -105,12 +107,12 @@ describe("installment helpers", () => {
       installment({ id: "group-2-installment", installmentGroupId: "group-2" }),
     ]);
 
-    expect(groups.get("group-1")?.map((transaction) => transaction.id)).toEqual([
-      "group-1-installment",
-    ]);
-    expect(groups.get("group-2")?.map((transaction) => transaction.id)).toEqual([
-      "group-2-installment",
-    ]);
+    expect(groups.get("group-1")?.map((transaction) => transaction.id)).toEqual(
+      ["group-1-installment"],
+    );
+    expect(groups.get("group-2")?.map((transaction) => transaction.id)).toEqual(
+      ["group-2-installment"],
+    );
   });
 
   it("creates 1-based installment metadata with a shared group id", () => {
@@ -357,9 +359,7 @@ describe("installment helpers", () => {
 
   it("treats missing installment amounts as zero in prepayment summaries", () => {
     expect(
-      getInstallmentPrepaymentSummary([
-        installment({ id: "without-amount" }),
-      ]),
+      getInstallmentPrepaymentSummary([installment({ id: "without-amount" })]),
     ).toEqual({
       count: 1,
       totalAmount: 0,

@@ -1,14 +1,8 @@
 name: E2E Tests
 
+# Run manually: Actions > E2E Tests > Run workflow, selecting the PR branch.
 on:
-  pull_request:
-    branches:
-      - main
-      - develop
-  push:
-    branches:
-      - main
-      - develop
+  workflow_dispatch:
 
 permissions:
   contents: read

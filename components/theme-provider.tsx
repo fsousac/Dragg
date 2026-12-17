@@ -91,11 +91,21 @@ function useSystemThemeSync({
   React.useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
-    applyThemeToDocument({ nextTheme: theme, enableSystem, disableTransitionOnChange, setResolvedTheme });
+    applyThemeToDocument({
+      nextTheme: theme,
+      enableSystem,
+      disableTransitionOnChange,
+      setResolvedTheme,
+    });
 
     const handleSystemThemeChange = () => {
       if (theme === "system") {
-        applyThemeToDocument({ nextTheme: theme, enableSystem, disableTransitionOnChange, setResolvedTheme });
+        applyThemeToDocument({
+          nextTheme: theme,
+          enableSystem,
+          disableTransitionOnChange,
+          setResolvedTheme,
+        });
       }
     };
 
@@ -118,7 +128,12 @@ export function ThemeProvider({
     React.useState<ResolvedTheme>("dark");
 
   useStoredThemeSync(setThemeState);
-  useSystemThemeSync({ theme, enableSystem, disableTransitionOnChange, setResolvedTheme });
+  useSystemThemeSync({
+    theme,
+    enableSystem,
+    disableTransitionOnChange,
+    setResolvedTheme,
+  });
 
   const value = React.useMemo(
     () => ({

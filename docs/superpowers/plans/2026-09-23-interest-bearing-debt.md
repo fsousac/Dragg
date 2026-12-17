@@ -33,7 +33,7 @@
 ## Review Focus
 
 1. **Implied rate with an absurd installment** (e.g. R$ 900 × 12 for R$ 1000): the solver converges to about 89.96% a.m. The server then stores `rate` = 89.96. Anything above 1000 would violate the DB check, and the error must surface as the normal "could not save" toast without leaving an orphan plan. Task 4 covers plan-insert failure.
-2. **A savings-funded expense whose rows are partly dropped by `filterRowsByUserCreatedMonth`** (non-financed installments starting before signup): allocation must run *after* filtering. It throws if the savings no longer fit. Tested in Task 4.
+2. **A savings-funded expense whose rows are partly dropped by `filterRowsByUserCreatedMonth`** (non-financed installments starting before signup): allocation must run _after_ filtering. It throws if the savings no longer fit. Tested in Task 4.
 3. **Changing the amount after choosing "Total guardado"**: the savings share must follow the new amount at submit time, not a stale value. Tested in Task 7 (`buildTransactionSubmitData`).
 4. **Toggling "Com juros" on a debit method** enables the installment count. Toggling it off again must not submit `financing`. Tested in Task 7.
 5. **Breakdown for a partially deleted group** (`this_and_following`): the remaining rows must still render with a consistent running balance and must not crash. `buildFinancingBreakdown` only uses the rows it receives. Tested in Task 5.
@@ -43,10 +43,12 @@
 ### Task 1: Pure financing calculation module
 
 **Files:**
+
 - Create: `lib/finance/financing.ts`
 - Test: `tests/lib/finance/financing.test.ts`
 
 **Interfaces:**
+
 - Produces (all exported from `@/lib/finance/financing`):
   - types `InterestSystem = "simple"|"price"|"sac"`, `RatePeriod = "monthly"|"annual"`, `OperationType = "purchase"|"loan"`, `RateInputMode = "rate"|"installment"`
   - `TransactionFinancingInput = { operationType; interestSystem; rateInputMode; rate?: number; ratePeriod; installmentAmount?: number; downPayment: number; fees: number }`
@@ -91,7 +93,10 @@ describe("toMonthlyRate", () => {
   it("converts monthly, simple-annual and compound-annual rates", () => {
     expect(toMonthlyRate(2, "monthly", "sac")).toBe(0.02);
     expect(toMonthlyRate(12, "annual", "simple")).toBeCloseTo(0.01, 10);
-    expect(toMonthlyRate(12.682503013196978, "annual", "price")).toBeCloseTo(0.01, 10);
+    expect(toMonthlyRate(12.682503013196978, "annual", "price")).toBeCloseTo(
+      0.01,
+      10,
+    );
   });
 
   it.each([-1, 1001, Number.NaN])("rejects rate %s", (rate) => {
@@ -101,15 +106,45 @@ describe("toMonthlyRate", () => {
 
 describe("buildFinancingSchedule", () => {
   it("matches the Price reference case (1000 at 2% a.m. over 12)", () => {
-    const schedule = buildFinancingSchedule({ ...base, monthlyRate: 0.02, system: "price", installmentCount: 12 });
+    const schedule = buildFinancingSchedule({
+      ...base,
+      monthlyRate: 0.02,
+      system: "price",
+      installmentCount: 12,
+    });
     expect(schedule.financed).toBe(1000);
-    expect(schedule.rows[0]).toEqual({ number: 1, payment: 94.56, principal: 74.56, interest: 20, balanceAfter: 925.44 });
-    expect(schedule.rows[11]).toEqual({ number: 12, payment: 94.54, principal: 92.69, interest: 1.85, balanceAfter: 0 });
-    expect(schedule.totals).toEqual({ principal: 1000, downPayment: 0, fees: 0, interest: 134.7, payable: 1134.7 });
+    expect(schedule.rows[0]).toEqual({
+      number: 1,
+      payment: 94.56,
+      principal: 74.56,
+      interest: 20,
+      balanceAfter: 925.44,
+    });
+    expect(schedule.rows[11]).toEqual({
+      number: 12,
+      payment: 94.54,
+      principal: 92.69,
+      interest: 1.85,
+      balanceAfter: 0,
+    });
+    expect(schedule.totals).toEqual({
+      principal: 1000,
+      downPayment: 0,
+      fees: 0,
+      interest: 134.7,
+      payable: 1134.7,
+    });
   });
 
   it("produces decreasing SAC payments", () => {
-    const schedule = buildFinancingSchedule({ principal: 1200, downPayment: 0, fees: 0, monthlyRate: 0.01, system: "sac", installmentCount: 12 });
+    const schedule = buildFinancingSchedule({
+      principal: 1200,
+      downPayment: 0,
+      fees: 0,
+      monthlyRate: 0.01,
+      system: "sac",
+      installmentCount: 12,
+    });
     expect(schedule.rows[0].payment).toBe(112);
     expect(schedule.rows[11].payment).toBe(101);
     expect(schedule.rows[11].balanceAfter).toBe(0);
@@ -117,26 +152,71 @@ describe("buildFinancingSchedule", () => {
   });
 
   it("charges constant simple interest on the financed amount", () => {
-    const schedule = buildFinancingSchedule({ ...base, monthlyRate: 0.02, system: "simple", installmentCount: 10 });
-    expect(schedule.rows.every((row) => row.payment === 120 && row.interest === 20)).toBe(true);
+    const schedule = buildFinancingSchedule({
+      ...base,
+      monthlyRate: 0.02,
+      system: "simple",
+      installmentCount: 10,
+    });
+    expect(
+      schedule.rows.every((row) => row.payment === 120 && row.interest === 20),
+    ).toBe(true);
     expect(schedule.totals.payable).toBe(1200);
   });
 
-  it.each(["simple", "price", "sac"] as const)("falls back to linear division at rate 0 (%s)", (system) => {
-    const schedule = buildFinancingSchedule({ principal: 100, downPayment: 0, fees: 0, monthlyRate: 0, system, installmentCount: 3 });
-    expect(schedule.rows.map((row) => row.payment)).toEqual([33.33, 33.33, 33.34]);
-  });
+  it.each(["simple", "price", "sac"] as const)(
+    "falls back to linear division at rate 0 (%s)",
+    (system) => {
+      const schedule = buildFinancingSchedule({
+        principal: 100,
+        downPayment: 0,
+        fees: 0,
+        monthlyRate: 0,
+        system,
+        installmentCount: 3,
+      });
+      expect(schedule.rows.map((row) => row.payment)).toEqual([
+        33.33, 33.33, 33.34,
+      ]);
+    },
+  );
 
   it("finances principal minus down payment plus fees", () => {
-    const schedule = buildFinancingSchedule({ principal: 1000, downPayment: 200, fees: 50, monthlyRate: 0.02, system: "price", installmentCount: 12 });
+    const schedule = buildFinancingSchedule({
+      principal: 1000,
+      downPayment: 200,
+      fees: 50,
+      monthlyRate: 0.02,
+      system: "price",
+      installmentCount: 12,
+    });
     expect(schedule.financed).toBe(850);
     expect(schedule.rows[0].payment).toBe(80.38);
-    expect(schedule.totals).toEqual({ principal: 1000, downPayment: 200, fees: 50, interest: 114.51, payable: 1164.51 });
+    expect(schedule.totals).toEqual({
+      principal: 1000,
+      downPayment: 200,
+      fees: 50,
+      interest: 114.51,
+      payable: 1164.51,
+    });
   });
 
   it("supports a single installment", () => {
-    const schedule = buildFinancingSchedule({ ...base, monthlyRate: 0.02, system: "price", installmentCount: 1 });
-    expect(schedule.rows).toEqual([{ number: 1, payment: 1020, principal: 1000, interest: 20, balanceAfter: 0 }]);
+    const schedule = buildFinancingSchedule({
+      ...base,
+      monthlyRate: 0.02,
+      system: "price",
+      installmentCount: 1,
+    });
+    expect(schedule.rows).toEqual([
+      {
+        number: 1,
+        payment: 1020,
+        principal: 1000,
+        interest: 20,
+        balanceAfter: 0,
+      },
+    ]);
   });
 
   it.each([
@@ -150,7 +230,14 @@ describe("buildFinancingSchedule", () => {
     [{ installmentCount: 2.5 }, "invalid_count"],
   ])("rejects %o with %s", (override, code) => {
     expectCode(
-      () => buildFinancingSchedule({ ...base, monthlyRate: 0.02, system: "price", installmentCount: 12, ...override }),
+      () =>
+        buildFinancingSchedule({
+          ...base,
+          monthlyRate: 0.02,
+          system: "price",
+          installmentCount: 12,
+          ...override,
+        }),
       code,
     );
   });
@@ -170,25 +257,51 @@ describe("solveImpliedMonthlyRate", () => {
   });
 
   it("rejects installments that do not repay the financed amount", () => {
-    expectCode(() => solveImpliedMonthlyRate(1000, 80, 12), "installment_too_low");
+    expectCode(
+      () => solveImpliedMonthlyRate(1000, 80, 12),
+      "installment_too_low",
+    );
   });
 
   it("reports non-convergence", () => {
-    expectCode(() => solveImpliedMonthlyRate(1, 1e12, 120), "rate_not_converged");
+    expectCode(
+      () => solveImpliedMonthlyRate(1, 1e12, 120),
+      "rate_not_converged",
+    );
   });
 });
 
 describe("computeCet", () => {
   it("equals the nominal rate without fees", () => {
-    const { rows } = buildFinancingSchedule({ ...base, monthlyRate: 0.02, system: "price", installmentCount: 12 });
-    const cet = computeCet(1000, rows.map((row) => row.payment));
+    const { rows } = buildFinancingSchedule({
+      ...base,
+      monthlyRate: 0.02,
+      system: "price",
+      installmentCount: 12,
+    });
+    const cet = computeCet(
+      1000,
+      rows.map((row) => row.payment),
+    );
     expect(cet.monthly).toBeCloseTo(0.02, 3);
     expect(cet.annual).toBeCloseTo(0.2682, 3);
   });
 
   it("is greater than the nominal rate with fees", () => {
-    const { rows } = buildFinancingSchedule({ principal: 1000, downPayment: 200, fees: 50, monthlyRate: 0.02, system: "price", installmentCount: 12 });
-    expect(computeCet(800, rows.map((row) => row.payment)).monthly).toBeCloseTo(0.03, 3);
+    const { rows } = buildFinancingSchedule({
+      principal: 1000,
+      downPayment: 200,
+      fees: 50,
+      monthlyRate: 0.02,
+      system: "price",
+      installmentCount: 12,
+    });
+    expect(
+      computeCet(
+        800,
+        rows.map((row) => row.payment),
+      ).monthly,
+    ).toBeCloseTo(0.03, 3);
   });
 
   it("is 0 when payments do not exceed the amount received", () => {
@@ -198,7 +311,9 @@ describe("computeCet", () => {
 
 describe("allocateSavingsFunding", () => {
   it("consumes savings earliest first", () => {
-    expect(allocateSavingsFunding([100, 94.56, 94.56], 150)).toEqual([100, 50, 0]);
+    expect(allocateSavingsFunding([100, 94.56, 94.56], 150)).toEqual([
+      100, 50, 0,
+    ]);
   });
 
   it("returns zeros for no savings", () => {
@@ -206,7 +321,10 @@ describe("allocateSavingsFunding", () => {
   });
 
   it.each([400, -1, Number.NaN])("rejects %s", (savings) => {
-    expectCode(() => allocateSavingsFunding([100, 200], savings), "savings_exceeds_total");
+    expectCode(
+      () => allocateSavingsFunding([100, 200], savings),
+      "savings_exceeds_total",
+    );
   });
 });
 
@@ -222,7 +340,11 @@ describe("resolveFinancingSchedule", () => {
   };
 
   it("uses the entered rate", () => {
-    const result = resolveFinancingSchedule({ principal: 1000, installmentCount: 12, financing });
+    const result = resolveFinancingSchedule({
+      principal: 1000,
+      installmentCount: 12,
+      financing,
+    });
     expect(result.monthlyRate).toBe(0.02);
     expect(result.system).toBe("price");
     expect(result.schedule.rows[0].payment).toBe(94.56);
@@ -243,7 +365,13 @@ describe("resolveFinancingSchedule", () => {
     const result = resolveFinancingSchedule({
       principal: 1000,
       installmentCount: 12,
-      financing: { ...financing, interestSystem: "sac", rateInputMode: "installment", rate: undefined, installmentAmount: 94.56 },
+      financing: {
+        ...financing,
+        interestSystem: "sac",
+        rateInputMode: "installment",
+        rate: undefined,
+        installmentAmount: 94.56,
+      },
     });
     expect(result.system).toBe("price");
     expect(result.monthlyRate).toBeCloseTo(0.02, 5);
@@ -252,14 +380,24 @@ describe("resolveFinancingSchedule", () => {
 
   it("requires an installment amount in installment mode", () => {
     expectCode(
-      () => resolveFinancingSchedule({ principal: 1000, installmentCount: 12, financing: { ...financing, rateInputMode: "installment" } }),
+      () =>
+        resolveFinancingSchedule({
+          principal: 1000,
+          installmentCount: 12,
+          financing: { ...financing, rateInputMode: "installment" },
+        }),
       "invalid_installment",
     );
   });
 
   it("requires a rate in rate mode", () => {
     expectCode(
-      () => resolveFinancingSchedule({ principal: 1000, installmentCount: 12, financing: { ...financing, rate: undefined } }),
+      () =>
+        resolveFinancingSchedule({
+          principal: 1000,
+          installmentCount: 12,
+          financing: { ...financing, rate: undefined },
+        }),
       "invalid_rate",
     );
   });
@@ -397,7 +535,10 @@ export function solveImpliedMonthlyRate(
 
   if (total <= financed + CENT_TOLERANCE) return 0;
 
-  return solveDiscountRate(financed, new Array<number>(count).fill(installment));
+  return solveDiscountRate(
+    financed,
+    new Array<number>(count).fill(installment),
+  );
 }
 
 type ScheduleInput = {
@@ -443,7 +584,9 @@ function sumBy<T>(items: T[], pick: (item: T) => number) {
   return toCents(items.reduce((sum, item) => sum + pick(item), 0));
 }
 
-export function buildFinancingSchedule(input: ScheduleInput): FinancingSchedule {
+export function buildFinancingSchedule(
+  input: ScheduleInput,
+): FinancingSchedule {
   assertScheduleInput(input);
 
   const financed = toCents(input.principal - input.downPayment + input.fees);
@@ -575,11 +718,13 @@ Run: `git status --short`. Expected: the two new files are listed as untracked, 
 ### Task 2: Migration 011 and the savings mirror
 
 **Files:**
+
 - Create: `supabase/migrations/011_add_financing_plans.sql`
 - Modify: `lib/finance/savings.ts` (the `TransactionLike` type, `calculateTotalSaved`, and `sumExpenses`)
 - Test: `tests/lib/finance/savings.test.ts` (append)
 
 **Interfaces:**
+
 - Produces DB objects:
   - the table `public.financing_plans`;
   - the columns `transactions.financing_plan_id`, `principal_portion`, `interest_portion` and `savings_funded_amount`;
@@ -596,7 +741,13 @@ describe("calculateTotalSaved with savings-funded expenses", () => {
       transactions: [
         { amount: 1000, date: "2026-01-05", type: "saving" },
         { amount: 2000, date: "2026-02-01", type: "income" },
-        { amount: 500, date: "2026-02-10", type: "expense", group: "wants", savingsFundedAmount: 500 },
+        {
+          amount: 500,
+          date: "2026-02-10",
+          type: "expense",
+          group: "wants",
+          savingsFundedAmount: 500,
+        },
       ],
     });
 
@@ -604,7 +755,9 @@ describe("calculateTotalSaved with savings-funded expenses", () => {
     // fully savings-funded, so the balance-side expense is 0 and the leftover
     // is 2000. Invested drops by 500.
     expect(result.totalInvested).toBe(500);
-    expect(result.closedMonths.find((month) => month.month === "2026-02")?.expenses).toBe(0);
+    expect(
+      result.closedMonths.find((month) => month.month === "2026-02")?.expenses,
+    ).toBe(0);
     expect(result.totalSaved).toBe(2500);
   });
 });
@@ -632,18 +785,18 @@ type TransactionLike = {
 In `calculateTotalSaved`, replace the `totalInvested` computation with:
 
 ```ts
-  const savingsFundedTotal = validTransactions
-    .filter((transaction) => getTransactionMonth(transaction) <= selectedMonth)
-    .reduce(
-      (sum, transaction) => sum + (transaction.savingsFundedAmount ?? 0),
-      0,
-    );
-  const totalInvested = toMoneyValue(
-    investedTransactions.reduce(
-      (sum, transaction) => sum + Math.abs(transaction.amount),
-      0,
-    ) - savingsFundedTotal,
+const savingsFundedTotal = validTransactions
+  .filter((transaction) => getTransactionMonth(transaction) <= selectedMonth)
+  .reduce(
+    (sum, transaction) => sum + (transaction.savingsFundedAmount ?? 0),
+    0,
   );
+const totalInvested = toMoneyValue(
+  investedTransactions.reduce(
+    (sum, transaction) => sum + Math.abs(transaction.amount),
+    0,
+  ) - savingsFundedTotal,
+);
 ```
 
 Replace `sumExpenses` with:
@@ -883,12 +1036,15 @@ grant execute on function public.calculate_total_saved(date) to authenticated;
 - [ ] **Step 6: Apply to the local container and check the SQL**
 
 Run:
+
 ```bash
 supabase status >/dev/null 2>&1 || supabase start
 supabase migration up --local
 docker exec -i supabase_db_Dragg psql -U postgres -v ON_ERROR_STOP=1 < scratchpad/financing-check.sql
 ```
+
 `scratchpad/financing-check.sql` (a temporary file outside the repo, in the session scratchpad) holds, inside `begin; … rollback;`:
+
 - create 2 users in `auth.users` (A and B);
 - `set local role authenticated; set local request.jwt.claims = '{"sub":"<A>"}';`
 - insert a plan for A, plus a `transactions` expense row with `savings_funded_amount = 40` and a `saving` row of 100 → `select calculate_total_saved(current_date)` must drop by 40 compared with the same data without the funded amount;
@@ -907,11 +1063,13 @@ Expected: `Applying migration 011_add_financing_plans.sql...` with no error, and
 ### Task 3: Transaction mapping, available balance and funding context
 
 **Files:**
+
 - Modify: `lib/data.ts` (the `Transaction` interface)
 - Modify: `lib/finance/transactions.ts`: `TransactionRow` (~line 99), `transactionSelect` (~464), `toTransaction` (~998), `buildDashboardSummaryData` (~3492), and a new `getFundingContext`
 - Test: `tests/lib/finance/transactions-queries.test.ts` (append)
 
 **Interfaces:**
+
 - Consumes: nothing from earlier tasks.
 - Produces:
   - `Transaction.savingsFundedAmount?: number` and `Transaction.financingGroupId?: string | null`
@@ -1052,10 +1210,12 @@ Expected: every file passes, including the existing dashboard tests. Their rows 
 ### Task 4: `createTransaction`, covering savings funding and the financed path
 
 **Files:**
+
 - Modify: `lib/finance/transactions.ts`, including `NewTransactionInput` (~191) and `createTransaction` (~1865), plus new helpers placed just above `createTransaction`
 - Test: `tests/lib/finance/transactions-mutations.test.ts` (append inside a new `describe`)
 
 **Interfaces:**
+
 - Consumes (Task 1): `resolveFinancingSchedule`, `allocateSavingsFunding`, `toCents`, `type TransactionFinancingInput`, `type FinancingSchedule`
 - Consumes (Task 3): `getTotalSavedForMonth(month, ctx)` (existing), `getCurrentMonthValue()` (existing)
 - Produces: `NewTransactionInput.savingsFundedAmount?: number` and `NewTransactionInput.financing?: TransactionFinancingInput`
@@ -1086,37 +1246,73 @@ describe("createTransaction — savings funding and financing", () => {
 
   it("keeps the linear installment payload byte-identical without savings or financing", async () => {
     let captured: Row[] = [];
-    setup([qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) })]);
+    setup([
+      qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
+    ]);
     await createTransaction({ ...expense, amount: 300, installmentCount: 3 });
     expect(captured.map((row) => Object.keys(row).sort())).toEqual(
-      Array(3).fill(
-        ["amount", "category_id", "date", "description", "installment_group_id", "installment_number", "installment_total", "kind", "notes", "payment_method_id", "user_id"],
-      ),
+      Array(3).fill([
+        "amount",
+        "category_id",
+        "date",
+        "description",
+        "installment_group_id",
+        "installment_number",
+        "installment_total",
+        "kind",
+        "notes",
+        "payment_method_id",
+        "user_id",
+      ]),
     );
   });
 
   it("funds a lump-sum expense entirely from savings", async () => {
     let captured: Row[] = [];
-    const supabase = setup([qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) })]);
+    const supabase = setup([
+      qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
+    ]);
     supabase.rpc.mockResolvedValue({ data: 800, error: null });
-    await createTransaction({ ...expense, amount: 500, installmentCount: 1, savingsFundedAmount: 500 });
+    await createTransaction({
+      ...expense,
+      amount: 500,
+      installmentCount: 1,
+      savingsFundedAmount: 500,
+    });
     expect(captured).toHaveLength(1);
-    expect(captured[0]).toMatchObject({ amount: 500, savings_funded_amount: 500 });
+    expect(captured[0]).toMatchObject({
+      amount: 500,
+      savings_funded_amount: 500,
+    });
     expect(captured[0]).not.toHaveProperty("financing_plan_id");
   });
 
   it("spreads savings over linear installments earliest first", async () => {
     let captured: Row[] = [];
-    const supabase = setup([qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) })]);
+    const supabase = setup([
+      qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
+    ]);
     supabase.rpc.mockResolvedValue({ data: 800, error: null });
-    await createTransaction({ ...expense, amount: 300, installmentCount: 3, savingsFundedAmount: 150 });
-    expect(captured.map((row) => row.savings_funded_amount)).toEqual([100, 50, 0]);
+    await createTransaction({
+      ...expense,
+      amount: 300,
+      installmentCount: 3,
+      savingsFundedAmount: 150,
+    });
+    expect(captured.map((row) => row.savings_funded_amount)).toEqual([
+      100, 50, 0,
+    ]);
   });
 
   it("allocates savings after dropping rows before the user creation month", async () => {
     setup([], { createdAt: "2030-03-01T00:00:00.000Z" });
     await expect(
-      createTransaction({ ...expense, amount: 300, installmentCount: 3, savingsFundedAmount: 250 }),
+      createTransaction({
+        ...expense,
+        amount: 300,
+        installmentCount: 3,
+        savingsFundedAmount: 250,
+      }),
     ).rejects.toThrow("savings_exceeds_total");
   });
 
@@ -1124,20 +1320,29 @@ describe("createTransaction — savings funding and financing", () => {
     const supabase = setup([]);
     supabase.rpc.mockResolvedValue({ data: 100, error: null });
     await expect(
-      createTransaction({ ...expense, installmentCount: 1, savingsFundedAmount: 200 }),
+      createTransaction({
+        ...expense,
+        installmentCount: 1,
+        savingsFundedAmount: 200,
+      }),
     ).rejects.toThrow("Savings funded amount exceeds the saved total.");
   });
 
-  it.each([-1, Number.NaN])("rejects an invalid savings amount %s", async (savingsFundedAmount) => {
-    setup([]);
-    await expect(createTransaction({ ...expense, savingsFundedAmount })).rejects.toThrow(
-      "Savings funded amount is invalid.",
-    );
-  });
+  it.each([-1, Number.NaN])(
+    "rejects an invalid savings amount %s",
+    async (savingsFundedAmount) => {
+      setup([]);
+      await expect(
+        createTransaction({ ...expense, savingsFundedAmount }),
+      ).rejects.toThrow("Savings funded amount is invalid.");
+    },
+  );
 
   it("rejects savings funding or financing on non-expenses", async () => {
     setup([]);
-    await expect(createTransaction({ ...expense, type: "income", financing })).rejects.toThrow(
+    await expect(
+      createTransaction({ ...expense, type: "income", financing }),
+    ).rejects.toThrow(
       "Savings funding and financing are only available for expenses.",
     );
   });
@@ -1147,16 +1352,21 @@ describe("createTransaction — savings funding and financing", () => {
       qb({ data: { id: CATEGORY_ID }, error: null }), // assertUserCategory
       qb({ data: { group_type: "savings" }, error: null }), // assertNonSavingsCategory
     ]);
-    await expect(createTransaction({ ...expense, category: CATEGORY_ID, financing })).rejects.toThrow(
+    await expect(
+      createTransaction({ ...expense, category: CATEGORY_ID, financing }),
+    ).rejects.toThrow(
       "Savings categories cannot be financed or funded from savings.",
     );
   });
 
   it("propagates a category group lookup error", async () => {
-    setup([qb({ data: { id: CATEGORY_ID }, error: null }), qb({ data: null, error: { message: "boom" } })]);
-    await expect(createTransaction({ ...expense, category: CATEGORY_ID, financing })).rejects.toThrow(
-      "Unable to validate category: boom",
-    );
+    setup([
+      qb({ data: { id: CATEGORY_ID }, error: null }),
+      qb({ data: null, error: { message: "boom" } }),
+    ]);
+    await expect(
+      createTransaction({ ...expense, category: CATEGORY_ID, financing }),
+    ).rejects.toThrow("Unable to validate category: boom");
   });
 
   it("accepts a non-savings category", async () => {
@@ -1166,7 +1376,9 @@ describe("createTransaction — savings funding and financing", () => {
       qb({ error: null }),
       qb({ error: null }),
     ]);
-    await expect(createTransaction({ ...expense, category: CATEGORY_ID, financing })).resolves.toBeUndefined();
+    await expect(
+      createTransaction({ ...expense, category: CATEGORY_ID, financing }),
+    ).resolves.toBeUndefined();
   });
 
   it("rejects a financed date before the user creation month", async () => {
@@ -1185,15 +1397,31 @@ describe("createTransaction — savings funding and financing", () => {
     ]);
     await createTransaction({ ...expense, financing });
     expect(plan).toMatchObject({
-      operation_type: "purchase", interest_system: "price", rate_input_mode: "rate",
-      rate: 2, rate_period: "monthly", principal: 1000, down_payment: 0, fees: 0,
-      installment_count: 12, savings_funded_amount: 0, user_id: USER_ID,
+      operation_type: "purchase",
+      interest_system: "price",
+      rate_input_mode: "rate",
+      rate: 2,
+      rate_period: "monthly",
+      principal: 1000,
+      down_payment: 0,
+      fees: 0,
+      installment_count: 12,
+      savings_funded_amount: 0,
+      user_id: USER_ID,
     });
     expect(rows).toHaveLength(12);
     expect(rows[0]).toMatchObject({
-      amount: 94.56, principal_portion: 74.56, interest_portion: 20, date: "2030-01-15",
-      installment_group_id: plan.id, financing_plan_id: plan.id, installment_number: 1,
-      installment_total: 12, description: "Notebook (1/12)", kind: "expense", savings_funded_amount: 0,
+      amount: 94.56,
+      principal_portion: 74.56,
+      interest_portion: 20,
+      date: "2030-01-15",
+      installment_group_id: plan.id,
+      financing_plan_id: plan.id,
+      installment_number: 1,
+      installment_total: 12,
+      description: "Notebook (1/12)",
+      kind: "expense",
+      savings_funded_amount: 0,
     });
     expect(rows[11]).toMatchObject({ amount: 94.54, date: "2030-12-15" });
   });
@@ -1205,30 +1433,60 @@ describe("createTransaction — savings funding and financing", () => {
       qb({ error: null }, { onInsert: (value) => (plan = value as Row) }),
       qb({ error: null }, { onInsert: (value) => (rows = value as Row[]) }),
     ]);
-    await createTransaction({ ...expense, financing: { ...financing, downPayment: 200, fees: 50 } });
+    await createTransaction({
+      ...expense,
+      financing: { ...financing, downPayment: 200, fees: 50 },
+    });
     expect(rows).toHaveLength(13);
     expect(rows[0]).toMatchObject({
-      amount: 200, date: "2030-01-15", description: "Notebook", installment_group_id: null,
-      installment_number: null, financing_plan_id: plan.id, principal_portion: 200, interest_portion: 0,
+      amount: 200,
+      date: "2030-01-15",
+      description: "Notebook",
+      installment_group_id: null,
+      installment_number: null,
+      financing_plan_id: plan.id,
+      principal_portion: 200,
+      interest_portion: 0,
     });
     expect(rows[1]).toMatchObject({ amount: 80.38, date: "2030-02-15" });
   });
 
   it("creates a loan income row and starts installments next month", async () => {
     let rows: Row[] = [];
-    setup([qb({ error: null }), qb({ error: null }, { onInsert: (value) => (rows = value as Row[]) })]);
-    await createTransaction({ ...expense, financing: { ...financing, operationType: "loan" } });
+    setup([
+      qb({ error: null }),
+      qb({ error: null }, { onInsert: (value) => (rows = value as Row[]) }),
+    ]);
+    await createTransaction({
+      ...expense,
+      financing: { ...financing, operationType: "loan" },
+    });
     const income = rows.find((row) => row.kind === "income");
-    expect(income).toMatchObject({ amount: 1000, category_id: null, date: "2030-01-15", savings_funded_amount: 0 });
-    expect(rows.filter((row) => row.kind === "expense")[0]).toMatchObject({ date: "2030-02-15" });
+    expect(income).toMatchObject({
+      amount: 1000,
+      category_id: null,
+      date: "2030-01-15",
+      savings_funded_amount: 0,
+    });
+    expect(rows.filter((row) => row.kind === "expense")[0]).toMatchObject({
+      date: "2030-02-15",
+    });
   });
 
   it("stores the solved monthly rate in installment mode", async () => {
     let plan: Row = {};
-    setup([qb({ error: null }, { onInsert: (value) => (plan = value as Row) }), qb({ error: null })]);
+    setup([
+      qb({ error: null }, { onInsert: (value) => (plan = value as Row) }),
+      qb({ error: null }),
+    ]);
     await createTransaction({
       ...expense,
-      financing: { ...financing, rateInputMode: "installment", rate: undefined, installmentAmount: 94.56 },
+      financing: {
+        ...financing,
+        rateInputMode: "installment",
+        rate: undefined,
+        installmentAmount: 94.56,
+      },
     });
     expect(plan.rate_period).toBe("monthly");
     expect(plan.interest_system).toBe("price");
@@ -1243,10 +1501,21 @@ describe("createTransaction — savings funding and financing", () => {
       qb({ error: null }, { onInsert: (value) => (rows = value as Row[]) }),
     ]);
     supabase.rpc.mockResolvedValue({ data: 5000, error: null });
-    await createTransaction({ ...expense, savingsFundedAmount: 100, financing: { ...financing, operationType: "loan" } });
+    await createTransaction({
+      ...expense,
+      savingsFundedAmount: 100,
+      financing: { ...financing, operationType: "loan" },
+    });
     expect(plan.savings_funded_amount).toBe(100);
-    expect(rows.find((row) => row.kind === "income")?.savings_funded_amount).toBe(0);
-    expect(rows.filter((row) => row.kind === "expense").map((row) => row.savings_funded_amount).slice(0, 2)).toEqual([94.56, 5.44]);
+    expect(
+      rows.find((row) => row.kind === "income")?.savings_funded_amount,
+    ).toBe(0);
+    expect(
+      rows
+        .filter((row) => row.kind === "expense")
+        .map((row) => row.savings_funded_amount)
+        .slice(0, 2),
+    ).toEqual([94.56, 5.44]);
   });
 
   it("throws when the plan insert fails", async () => {
@@ -1258,8 +1527,15 @@ describe("createTransaction — savings funding and financing", () => {
 
   it("deletes the plan (compensation) when the rows insert fails", async () => {
     const deletePlan = qb({ error: null });
-    const deleteSpy = vi.spyOn(deletePlan as { delete: () => unknown }, "delete");
-    setup([qb({ error: null }), qb({ error: { message: "rows boom" } }), deletePlan]);
+    const deleteSpy = vi.spyOn(
+      deletePlan as { delete: () => unknown },
+      "delete",
+    );
+    setup([
+      qb({ error: null }),
+      qb({ error: { message: "rows boom" } }),
+      deletePlan,
+    ]);
     await expect(createTransaction({ ...expense, financing })).rejects.toThrow(
       "Unable to save transaction: rows boom",
     );
@@ -1268,10 +1544,13 @@ describe("createTransaction — savings funding and financing", () => {
 
   it("propagates the saved-total RPC error", async () => {
     const supabase = setup([]);
-    supabase.rpc.mockResolvedValue({ data: null, error: { message: "rpc boom" } });
-    await expect(createTransaction({ ...expense, savingsFundedAmount: 10 })).rejects.toThrow(
-      "Unable to calculate total saved: rpc boom",
-    );
+    supabase.rpc.mockResolvedValue({
+      data: null,
+      error: { message: "rpc boom" },
+    });
+    await expect(
+      createTransaction({ ...expense, savingsFundedAmount: 10 }),
+    ).rejects.toThrow("Unable to calculate total saved: rpc boom");
   });
 });
 ```
@@ -1432,7 +1711,13 @@ function buildFinancedTransactionRows({
 
   const downPaymentRows =
     downPayment > 0
-      ? [{ ...plainRow(downPayment, "expense"), principal_portion: downPayment, interest_portion: 0 }]
+      ? [
+          {
+            ...plainRow(downPayment, "expense"),
+            principal_portion: downPayment,
+            interest_portion: 0,
+          },
+        ]
       : [];
   const installmentRows = schedule.rows.map((row, index) => {
     const metadata = createInstallmentMetadata({
@@ -1610,6 +1895,7 @@ export async function createTransaction(input: NewTransactionInput) {
 ```
 
 Notes for the implementer:
+
 - `insertTransactionRows`'s parameter type is `ReturnType<typeof buildInstallmentTransactionRows>`. Widen it to `Record<string, unknown>[]` if TS complains about the extra key.
 - Savings validation runs when the category is `none` (null) as well; `assertNonSavingsCategory` returns early for null.
 - The "rows before creation month" test expects `savings_exceeds_total` from `applySavingsFunding`, because the saved-total RPC is not programmed in that test and the check order is: the RPC runs first. **Program `supabase.rpc.mockResolvedValue({ data: 5000, error: null })` in that test** so that the RPC passes and the allocation throws. Adjust the test accordingly and keep its assertion on `"savings_exceeds_total"`.
@@ -1626,11 +1912,13 @@ Expected: PASS, with 100% coverage for both files. Cover every uncovered branch 
 ### Task 5: The financing breakdown query, and plan deletion on a full-group delete
 
 **Files:**
+
 - Modify: `lib/finance/financing.ts` (add `buildFinancingBreakdown` and its types)
 - Modify: `lib/finance/transactions.ts` (add `getFinancingBreakdown`, and change `deleteInstallments` ~2799)
 - Test: `tests/lib/finance/financing.test.ts` (append) and `tests/lib/finance/transactions-mutations.test.ts` (append)
 
 **Interfaces:**
+
 - Consumes (Task 1): `toMonthlyRate`, `computeCet`, `toCents` and the types
 - Consumes (Task 3): `Transaction.financingGroupId`
 - Produces:
@@ -1646,32 +1934,92 @@ Expected: PASS, with 100% coverage for both files. Cover every uncovered branch 
 ```ts
 describe("buildFinancingBreakdown", () => {
   const plan: FinancingPlanRecord = {
-    operationType: "purchase", interestSystem: "price", rateInputMode: "rate",
-    rate: 2, ratePeriod: "monthly", principal: 1000, downPayment: 200, fees: 0,
-    installmentCount: 2, savingsFundedAmount: 50,
+    operationType: "purchase",
+    interestSystem: "price",
+    rateInputMode: "rate",
+    rate: 2,
+    ratePeriod: "monthly",
+    principal: 1000,
+    downPayment: 200,
+    fees: 0,
+    installmentCount: 2,
+    savingsFundedAmount: 50,
   };
   const rows: FinancingRowRecord[] = [
-    { id: "i2", date: "2030-03-15", amount: 412.12, kind: "expense", installmentNumber: 2, principalPortion: 404.04, interestPortion: 8.08, savingsFundedAmount: 0 },
-    { id: "d", date: "2030-01-15", amount: 200, kind: "expense", installmentNumber: null, principalPortion: 200, interestPortion: 0, savingsFundedAmount: 50 },
-    { id: "i1", date: "2030-02-15", amount: 412.12, kind: "expense", installmentNumber: 1, principalPortion: 395.96, interestPortion: 16, savingsFundedAmount: 0 },
-    { id: "inc", date: "2030-01-15", amount: 1000, kind: "income", installmentNumber: null, principalPortion: null, interestPortion: null, savingsFundedAmount: 0 },
+    {
+      id: "i2",
+      date: "2030-03-15",
+      amount: 412.12,
+      kind: "expense",
+      installmentNumber: 2,
+      principalPortion: 404.04,
+      interestPortion: 8.08,
+      savingsFundedAmount: 0,
+    },
+    {
+      id: "d",
+      date: "2030-01-15",
+      amount: 200,
+      kind: "expense",
+      installmentNumber: null,
+      principalPortion: 200,
+      interestPortion: 0,
+      savingsFundedAmount: 50,
+    },
+    {
+      id: "i1",
+      date: "2030-02-15",
+      amount: 412.12,
+      kind: "expense",
+      installmentNumber: 1,
+      principalPortion: 395.96,
+      interestPortion: 16,
+      savingsFundedAmount: 0,
+    },
+    {
+      id: "inc",
+      date: "2030-01-15",
+      amount: 1000,
+      kind: "income",
+      installmentNumber: null,
+      principalPortion: null,
+      interestPortion: null,
+      savingsFundedAmount: 0,
+    },
   ];
 
   it("orders expense rows, tracks the running balance and the paid flag", () => {
     const result = buildFinancingBreakdown(plan, rows, "2030-02-20");
-    expect(result.rows.map((row) => [row.id, row.balanceAfter, row.isPaid])).toEqual([
+    expect(
+      result.rows.map((row) => [row.id, row.balanceAfter, row.isPaid]),
+    ).toEqual([
       ["d", 800, true],
       ["i1", 404.04, true],
       ["i2", 0, false],
     ]);
     expect(result.monthlyRate).toBe(0.02);
-    expect(result.totals).toEqual({ principal: 1000, downPayment: 200, fees: 0, interest: 24.08, payable: 1024.24, savingsFunded: 50 });
-    expect(result.outstanding).toEqual({ principal: 404.04, interest: 8.08, total: 412.12 });
+    expect(result.totals).toEqual({
+      principal: 1000,
+      downPayment: 200,
+      fees: 0,
+      interest: 24.08,
+      payable: 1024.24,
+      savingsFunded: 50,
+    });
+    expect(result.outstanding).toEqual({
+      principal: 404.04,
+      interest: 8.08,
+      total: 412.12,
+    });
     expect(result.cet.monthly).toBeGreaterThan(0);
   });
 
   it("treats missing portions as principal", () => {
-    const result = buildFinancingBreakdown(plan, [{ ...rows[2], principalPortion: null, interestPortion: null }], "2030-01-01");
+    const result = buildFinancingBreakdown(
+      plan,
+      [{ ...rows[2], principalPortion: null, interestPortion: null }],
+      "2030-01-01",
+    );
     expect(result.rows[0]).toMatchObject({ principal: 412.12, interest: 0 });
   });
 
@@ -1690,14 +2038,23 @@ const PLAN_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 describe("getFinancingBreakdown", () => {
   const planRow = {
-    operation_type: "purchase", interest_system: "price", rate_input_mode: "rate",
-    rate: "2", rate_period: "monthly", principal: "1000", down_payment: "0", fees: "0",
-    installment_count: 1, savings_funded_amount: "0",
+    operation_type: "purchase",
+    interest_system: "price",
+    rate_input_mode: "rate",
+    rate: "2",
+    rate_period: "monthly",
+    principal: "1000",
+    down_payment: "0",
+    fees: "0",
+    installment_count: 1,
+    savings_funded_amount: "0",
   };
 
   it("rejects a non-UUID id", async () => {
     setup([]);
-    await expect(getFinancingBreakdown("nope")).rejects.toThrow("Financing plan is invalid.");
+    await expect(getFinancingBreakdown("nope")).rejects.toThrow(
+      "Financing plan is invalid.",
+    );
   });
 
   it("returns null for a plan the user does not own", async () => {
@@ -1709,35 +2066,72 @@ describe("getFinancingBreakdown", () => {
     setup([
       qb({ data: planRow, error: null }),
       qb({
-        data: [{ id: "r1", date: "2030-01-15", amount: "1020", kind: "expense", installment_number: 1, principal_portion: "1000", interest_portion: "20", savings_funded_amount: "0" }],
+        data: [
+          {
+            id: "r1",
+            date: "2030-01-15",
+            amount: "1020",
+            kind: "expense",
+            installment_number: 1,
+            principal_portion: "1000",
+            interest_portion: "20",
+            savings_funded_amount: "0",
+          },
+        ],
         error: null,
       }),
     ]);
     const result = await getFinancingBreakdown(PLAN_ID);
     expect(result?.plan.rate).toBe(2);
-    expect(result?.rows[0]).toMatchObject({ payment: 1020, principal: 1000, interest: 20 });
+    expect(result?.rows[0]).toMatchObject({
+      payment: 1020,
+      principal: 1000,
+      interest: 20,
+    });
   });
 
   it("maps null portions and null row data", async () => {
-    setup([qb({ data: planRow, error: null }), qb({ data: null, error: null })]);
+    setup([
+      qb({ data: planRow, error: null }),
+      qb({ data: null, error: null }),
+    ]);
     const result = await getFinancingBreakdown(PLAN_ID);
     expect(result?.rows).toEqual([]);
   });
 
   it("propagates plan and rows errors", async () => {
     setup([qb({ data: null, error: { message: "p" } })]);
-    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow("Unable to load financing plan: p");
-    setup([qb({ data: planRow, error: null }), qb({ data: null, error: { message: "r" } })]);
-    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow("Unable to load financing rows: r");
+    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow(
+      "Unable to load financing plan: p",
+    );
+    setup([
+      qb({ data: planRow, error: null }),
+      qb({ data: null, error: { message: "r" } }),
+    ]);
+    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow(
+      "Unable to load financing rows: r",
+    );
   });
 });
 
 describe("deleteInstallments — financed groups", () => {
   it("deletes the plan (cascading its rows) when scope is all", async () => {
     const planDelete = qb({ error: null });
-    const deleteSpy = vi.spyOn(planDelete as { delete: () => unknown }, "delete");
+    const deleteSpy = vi.spyOn(
+      planDelete as { delete: () => unknown },
+      "delete",
+    );
     const supabase = setup([
-      qb({ data: { /* existing selected-transaction row fixture */ id: TRANSACTION_ID, financing_plan_id: PLAN_ID, installment_group_id: PLAN_ID, installment_number: 1, installment_total: 12 }, error: null }),
+      qb({
+        data: {
+          /* existing selected-transaction row fixture */ id: TRANSACTION_ID,
+          financing_plan_id: PLAN_ID,
+          installment_group_id: PLAN_ID,
+          installment_number: 1,
+          installment_total: 12,
+        },
+        error: null,
+      }),
       planDelete,
     ]);
     await deleteInstallments({ transactionId: TRANSACTION_ID, scope: "all" });
@@ -1747,12 +2141,15 @@ describe("deleteInstallments — financed groups", () => {
 
   it("propagates a plan delete error", async () => {
     setup([
-      qb({ data: { id: TRANSACTION_ID, financing_plan_id: PLAN_ID }, error: null }),
+      qb({
+        data: { id: TRANSACTION_ID, financing_plan_id: PLAN_ID },
+        error: null,
+      }),
       qb({ error: { message: "del boom" } }),
     ]);
-    await expect(deleteInstallments({ transactionId: TRANSACTION_ID, scope: "all" })).rejects.toThrow(
-      "Unable to delete financing plan: del boom",
-    );
+    await expect(
+      deleteInstallments({ transactionId: TRANSACTION_ID, scope: "all" }),
+    ).rejects.toThrow("Unable to delete financing plan: del boom");
   });
 });
 ```
@@ -1855,7 +2252,9 @@ export function buildFinancingBreakdown(
     monthlyRate: toMonthlyRate(plan.rate, plan.ratePeriod, plan.interestSystem),
     cet: computeCet(
       plan.principal - plan.downPayment,
-      breakdownRows.filter((row) => row.number != null).map((row) => row.payment),
+      breakdownRows
+        .filter((row) => row.number != null)
+        .map((row) => row.payment),
     ),
     totals: {
       principal: plan.principal,
@@ -1996,14 +2395,14 @@ Note that `assertUuid(value, label)` throws `${label} is invalid.`. Confirm this
 In `deleteInstallments`, insert this right after `selectedTransaction` is loaded and **before** the `isInstallmentTransaction` check:
 
 ```ts
-  if (input.scope === "all" && selectedTransaction.financingGroupId) {
-    await deleteFinancingPlan(
-      supabase,
-      userId,
-      selectedTransaction.financingGroupId,
-    );
-    return;
-  }
+if (input.scope === "all" && selectedTransaction.financingGroupId) {
+  await deleteFinancingPlan(
+    supabase,
+    userId,
+    selectedTransaction.financingGroupId,
+  );
+  return;
+}
 ```
 
 - [ ] **Step 6: Run them to verify that they pass**
@@ -2018,10 +2417,12 @@ Expected: PASS, with 100% coverage.
 ### Task 6: Server actions (Zod schema, breakdown and funding context)
 
 **Files:**
+
 - Modify: `app/transactions/actions.ts`
 - Test: `tests/transactions-actions.test.ts`
 
 **Interfaces:**
+
 - Consumes (Tasks 3–5): `getFundingContext()` and `getFinancingBreakdown(planId)` from `@/lib/finance/transactions`
 - Produces: `getFinancingBreakdownAction(planId: string): Promise<FinancingBreakdown | null>`, `getFundingContextAction(): Promise<FundingContext>`, and an extended `createTransactionActionSchema`
 
@@ -2033,17 +2434,30 @@ Expected: PASS, with 100% coverage.
 ```ts
 describe("createTransactionAction — financing and savings", () => {
   const base = {
-    amount: 1000, category: "", date: "2030-01-15", description: "Notebook",
-    installmentCount: 12, paymentMethod: "", type: "expense" as const,
+    amount: 1000,
+    category: "",
+    date: "2030-01-15",
+    description: "Notebook",
+    installmentCount: 12,
+    paymentMethod: "",
+    type: "expense" as const,
   };
   const financing = {
-    operationType: "purchase" as const, interestSystem: "price" as const,
-    rateInputMode: "rate" as const, rate: 2, ratePeriod: "monthly" as const,
-    downPayment: 0, fees: 0,
+    operationType: "purchase" as const,
+    interestSystem: "price" as const,
+    rateInputMode: "rate" as const,
+    rate: 2,
+    ratePeriod: "monthly" as const,
+    downPayment: 0,
+    fees: 0,
   };
 
   it("passes financing and savings through", async () => {
-    await createTransactionAction({ ...base, savingsFundedAmount: 100, financing });
+    await createTransactionAction({
+      ...base,
+      savingsFundedAmount: 100,
+      financing,
+    });
     expect(createTransaction).toHaveBeenLastCalledWith(
       expect.objectContaining({ savingsFundedAmount: 100, financing }),
     );
@@ -2053,21 +2467,53 @@ describe("createTransactionAction — financing and savings", () => {
     const { downPayment: _d, fees: _f, ...partial } = financing;
     await createTransactionAction({ ...base, financing: partial as never });
     expect(createTransaction).toHaveBeenLastCalledWith(
-      expect.objectContaining({ financing: expect.objectContaining({ downPayment: 0, fees: 0 }) }),
+      expect.objectContaining({
+        financing: expect.objectContaining({ downPayment: 0, fees: 0 }),
+      }),
     );
   });
 
   it.each([
     ["financing on income", { type: "income" as const, financing }],
-    ["down payment ≥ amount", { financing: { ...financing, downPayment: 1000 } }],
-    ["installment mode with SAC", { financing: { ...financing, interestSystem: "sac" as const, rateInputMode: "installment" as const, installmentAmount: 100 } }],
-    ["installment mode without amount", { financing: { ...financing, rateInputMode: "installment" as const } }],
-    ["rate mode without rate", { financing: { ...financing, rate: undefined } }],
-    ["loan with down payment", { financing: { ...financing, operationType: "loan" as const, downPayment: 10 } }],
+    [
+      "down payment ≥ amount",
+      { financing: { ...financing, downPayment: 1000 } },
+    ],
+    [
+      "installment mode with SAC",
+      {
+        financing: {
+          ...financing,
+          interestSystem: "sac" as const,
+          rateInputMode: "installment" as const,
+          installmentAmount: 100,
+        },
+      },
+    ],
+    [
+      "installment mode without amount",
+      { financing: { ...financing, rateInputMode: "installment" as const } },
+    ],
+    [
+      "rate mode without rate",
+      { financing: { ...financing, rate: undefined } },
+    ],
+    [
+      "loan with down payment",
+      {
+        financing: {
+          ...financing,
+          operationType: "loan" as const,
+          downPayment: 10,
+        },
+      },
+    ],
     ["savings above amount", { savingsFundedAmount: 1001 }],
     ["unknown financing key", { financing: { ...financing, extra: 1 } }],
   ])("rejects %s", async (_label, override) => {
-    await expect(createTransactionAction({ ...base, ...override } as never)).rejects.toThrow();
+    await expect(
+      createTransactionAction({ ...base, ...override } as never),
+    ).rejects.toThrow();
   });
 });
 
@@ -2077,11 +2523,16 @@ describe("financing read actions", () => {
     await expect(
       getFinancingBreakdownAction("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"),
     ).resolves.toBeNull();
-    expect(getFinancingBreakdown).toHaveBeenCalledWith("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    expect(getFinancingBreakdown).toHaveBeenCalledWith(
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    );
   });
 
   it("returns the funding context", async () => {
-    await expect(getFundingContextAction()).resolves.toEqual({ totalSaved: 10, availableBalance: 5 });
+    await expect(getFundingContextAction()).resolves.toEqual({
+      totalSaved: 10,
+      availableBalance: 5,
+    });
   });
 });
 ```
@@ -2102,7 +2553,12 @@ const financingSchema = z
   .object({
     downPayment: z.number().finite().min(0).max(1_000_000_000).default(0),
     fees: z.number().finite().min(0).max(1_000_000_000).default(0),
-    installmentAmount: z.number().finite().positive().max(1_000_000_000).optional(),
+    installmentAmount: z
+      .number()
+      .finite()
+      .positive()
+      .max(1_000_000_000)
+      .optional(),
     interestSystem: z.enum(["simple", "price", "sac"]),
     operationType: z.enum(["purchase", "loan"]),
     rate: z.number().finite().min(0).max(1000).optional(),
@@ -2121,7 +2577,12 @@ const createTransactionActionSchema = z
     installmentCount: z.number().int().min(1).max(120),
     notes: safeOptionalNotesSchema,
     paymentMethod: z.string().trim().min(0).max(64),
-    savingsFundedAmount: z.number().finite().min(0).max(1_000_000_000).optional(),
+    savingsFundedAmount: z
+      .number()
+      .finite()
+      .min(0)
+      .max(1_000_000_000)
+      .optional(),
     type: z.enum(["income", "expense", "saving"]),
   })
   .strict()
@@ -2129,7 +2590,10 @@ const createTransactionActionSchema = z
     const issue = (message: string) =>
       context.addIssue({ code: "custom", message });
 
-    if (data.savingsFundedAmount != null && data.savingsFundedAmount > data.amount) {
+    if (
+      data.savingsFundedAmount != null &&
+      data.savingsFundedAmount > data.amount
+    ) {
       issue("Savings funded amount exceeds the amount");
     }
 
@@ -2142,8 +2606,10 @@ const createTransactionActionSchema = z
       issue("Loans have no down payment");
     }
     if (financing.rateInputMode === "installment") {
-      if (financing.interestSystem !== "price") issue("Installment mode requires Price");
-      if (financing.installmentAmount == null) issue("Installment amount required");
+      if (financing.interestSystem !== "price")
+        issue("Installment mode requires Price");
+      if (financing.installmentAmount == null)
+        issue("Installment amount required");
     } else if (financing.rate == null) {
       issue("Rate required");
     }
@@ -2176,6 +2642,7 @@ Expected: PASS, with 100% coverage.
 ### Task 7: The form's "Opções avançadas" (funding source, interest, preview and alert)
 
 **Files:**
+
 - Create: `components/dashboard/transaction-advanced-options.tsx`
 - Modify: `components/dashboard/transaction-form.tsx`
 - Modify: `components/dashboard/transactions-screen.tsx`, specifically `buildNewTransactionInput` (~3355)
@@ -2183,6 +2650,7 @@ Expected: PASS, with 100% coverage.
 - Test: `tests/dashboard/transaction-advanced-options.test.tsx` (new) and `tests/dashboard/transaction-form.test.tsx` (append)
 
 **Interfaces:**
+
 - Consumes: `resolveFinancingSchedule`, `FinancingError`, `TransactionFinancingInput` (Task 1); `getFundingContextAction` (Task 6)
 - Produces:
   - `TransactionFormData.savingsFundedAmount?: number`
@@ -2292,7 +2760,9 @@ import {
 import type { TransactionFormData } from "@/components/dashboard/transaction-form";
 
 const { getFundingContextAction } = vi.hoisted(() => ({
-  getFundingContextAction: vi.fn().mockResolvedValue({ totalSaved: 800, availableBalance: 50 }),
+  getFundingContextAction: vi
+    .fn()
+    .mockResolvedValue({ totalSaved: 800, availableBalance: 50 }),
 }));
 vi.mock("@/app/transactions/actions", () => ({ getFundingContextAction }));
 vi.mock("@/lib/i18n", () => ({
@@ -2312,8 +2782,14 @@ beforeAll(() => {
 });
 
 const formData: TransactionFormData = {
-  type: "expense", date: "15/01/2030", amount: 1000, category: "c", paymentMethod: "p",
-  installmentCount: 12, description: "Notebook", notes: "",
+  type: "expense",
+  date: "15/01/2030",
+  amount: 1000,
+  category: "c",
+  paymentMethod: "p",
+  installmentCount: 12,
+  description: "Notebook",
+  notes: "",
 };
 const withInterest: AdvancedOptionsState = {
   ...DEFAULT_ADVANCED_OPTIONS,
@@ -2324,33 +2800,79 @@ const withInterest: AdvancedOptionsState = {
 
 describe("buildTransactionSubmitData", () => {
   it("returns the form data untouched when advanced is off or the type is not expense", () => {
-    expect(buildTransactionSubmitData(formData, DEFAULT_ADVANCED_OPTIONS)).toBe(formData);
-    expect(buildTransactionSubmitData({ ...formData, type: "income" }, withInterest)).toEqual({ ...formData, type: "income" });
+    expect(buildTransactionSubmitData(formData, DEFAULT_ADVANCED_OPTIONS)).toBe(
+      formData,
+    );
+    expect(
+      buildTransactionSubmitData({ ...formData, type: "income" }, withInterest),
+    ).toEqual({ ...formData, type: "income" });
   });
 
   it("maps the funding mode to savingsFundedAmount using the current amount", () => {
-    const savings = { ...DEFAULT_ADVANCED_OPTIONS, enabled: true, fundingMode: "savings" as const };
-    expect(buildTransactionSubmitData({ ...formData, amount: 700 }, savings).savingsFundedAmount).toBe(700);
-    const split = { ...savings, fundingMode: "split" as const, savingsAmount: 5000 };
-    expect(buildTransactionSubmitData(formData, split).savingsFundedAmount).toBe(1000);
-    expect(buildTransactionSubmitData(formData, { ...savings, fundingMode: "balance" as const })).not.toHaveProperty("savingsFundedAmount");
+    const savings = {
+      ...DEFAULT_ADVANCED_OPTIONS,
+      enabled: true,
+      fundingMode: "savings" as const,
+    };
+    expect(
+      buildTransactionSubmitData({ ...formData, amount: 700 }, savings)
+        .savingsFundedAmount,
+    ).toBe(700);
+    const split = {
+      ...savings,
+      fundingMode: "split" as const,
+      savingsAmount: 5000,
+    };
+    expect(
+      buildTransactionSubmitData(formData, split).savingsFundedAmount,
+    ).toBe(1000);
+    expect(
+      buildTransactionSubmitData(formData, {
+        ...savings,
+        fundingMode: "balance" as const,
+      }),
+    ).not.toHaveProperty("savingsFundedAmount");
   });
 
   it("adds financing only when interest is on, normalizing by mode", () => {
-    expect(buildTransactionSubmitData(formData, { ...withInterest, interestEnabled: false })).not.toHaveProperty("financing");
-    expect(buildTransactionSubmitData(formData, withInterest).financing).toEqual({
-      operationType: "purchase", interestSystem: "price", rateInputMode: "rate", rate: 2,
-      ratePeriod: "monthly", downPayment: 0, fees: 0,
+    expect(
+      buildTransactionSubmitData(formData, {
+        ...withInterest,
+        interestEnabled: false,
+      }),
+    ).not.toHaveProperty("financing");
+    expect(
+      buildTransactionSubmitData(formData, withInterest).financing,
+    ).toEqual({
+      operationType: "purchase",
+      interestSystem: "price",
+      rateInputMode: "rate",
+      rate: 2,
+      ratePeriod: "monthly",
+      downPayment: 0,
+      fees: 0,
     });
     const installment = buildTransactionSubmitData(formData, {
       ...withInterest,
-      financing: { ...withInterest.financing, interestSystem: "sac", rateInputMode: "installment", installmentAmount: 95 },
+      financing: {
+        ...withInterest.financing,
+        interestSystem: "sac",
+        rateInputMode: "installment",
+        installmentAmount: 95,
+      },
     }).financing;
-    expect(installment).toMatchObject({ interestSystem: "price", installmentAmount: 95 });
+    expect(installment).toMatchObject({
+      interestSystem: "price",
+      installmentAmount: 95,
+    });
     expect(installment).not.toHaveProperty("rate");
     const loan = buildTransactionSubmitData(formData, {
       ...withInterest,
-      financing: { ...withInterest.financing, operationType: "loan", downPayment: 100 },
+      financing: {
+        ...withInterest.financing,
+        operationType: "loan",
+        downPayment: 100,
+      },
     }).financing;
     expect(loan?.downPayment).toBe(0);
   });
@@ -2358,25 +2880,51 @@ describe("buildTransactionSubmitData", () => {
 
 describe("getFirstChargeFromBalance", () => {
   it("uses the lump sum, the first linear installment or the first financed payment, minus savings", () => {
-    expect(getFirstChargeFromBalance(1000, 1, DEFAULT_ADVANCED_OPTIONS)).toBe(1000);
-    expect(getFirstChargeFromBalance(1000, 4, DEFAULT_ADVANCED_OPTIONS)).toBe(250);
+    expect(getFirstChargeFromBalance(1000, 1, DEFAULT_ADVANCED_OPTIONS)).toBe(
+      1000,
+    );
+    expect(getFirstChargeFromBalance(1000, 4, DEFAULT_ADVANCED_OPTIONS)).toBe(
+      250,
+    );
     expect(getFirstChargeFromBalance(1000, 12, withInterest)).toBe(94.56);
-    expect(getFirstChargeFromBalance(1000, 12, { ...withInterest, fundingMode: "split", savingsAmount: 50 })).toBeCloseTo(44.56, 2);
-    expect(getFirstChargeFromBalance(1000, 12, { ...withInterest, financing: { ...withInterest.financing, rate: undefined } })).toBe(0);
+    expect(
+      getFirstChargeFromBalance(1000, 12, {
+        ...withInterest,
+        fundingMode: "split",
+        savingsAmount: 50,
+      }),
+    ).toBeCloseTo(44.56, 2);
+    expect(
+      getFirstChargeFromBalance(1000, 12, {
+        ...withInterest,
+        financing: { ...withInterest.financing, rate: undefined },
+      }),
+    ).toBe(0);
   });
 });
 
 describe("TransactionAdvancedOptions", () => {
   function renderOptions(state: AdvancedOptionsState, onChange = vi.fn()) {
-    render(<TransactionAdvancedOptions amount={1000} installmentCount={12} value={state} onChange={onChange} />);
+    render(
+      <TransactionAdvancedOptions
+        amount={1000}
+        installmentCount={12}
+        value={state}
+        onChange={onChange}
+      />,
+    );
     return onChange;
   }
 
   it("is collapsed by default and turns on via the switch", async () => {
     const onChange = renderOptions(DEFAULT_ADVANCED_OPTIONS);
     expect(screen.queryByText("transaction.advanced.payWith")).toBeNull();
-    await userEvent.click(screen.getByRole("switch", { name: "transaction.advanced.toggle" }));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "transaction.advanced.toggle" }),
+    );
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
   });
 
   it("shows the preview, the saved total and the balance alert when open", async () => {
@@ -2387,7 +2935,10 @@ describe("TransactionAdvancedOptions", () => {
   });
 
   it("shows a preview error for invalid financing values", () => {
-    renderOptions({ ...withInterest, financing: { ...withInterest.financing, rate: undefined } });
+    renderOptions({
+      ...withInterest,
+      financing: { ...withInterest.financing, rate: undefined },
+    });
     expect(screen.getByText("transaction.advanced.previewError")).toBeTruthy();
   });
 });
@@ -2595,7 +3146,11 @@ function ChoiceGroup<T extends string>({
         }}
       >
         {options.map((option) => (
-          <ToggleGroupItem key={option.value} value={option.value} className="text-xs">
+          <ToggleGroupItem
+            key={option.value}
+            value={option.value}
+            className="text-xs"
+          >
             {option.label}
           </ToggleGroupItem>
         ))}
@@ -2604,7 +3159,10 @@ function ChoiceGroup<T extends string>({
   );
 }
 
-function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">) {
+function FinancingFields({
+  value,
+  onChange,
+}: Pick<Props, "value" | "onChange">) {
   const { t } = useI18n();
   const financing = value.financing;
   const setFinancing = (patch: Partial<TransactionFinancingInput>) =>
@@ -2618,7 +3176,10 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
         value={financing.operationType}
         onChange={(operationType) => setFinancing({ operationType })}
         options={[
-          { value: "purchase", label: t("transaction.advanced.operationPurchase") },
+          {
+            value: "purchase",
+            label: t("transaction.advanced.operationPurchase"),
+          },
           { value: "loan", label: t("transaction.advanced.operationLoan") },
         ]}
       />
@@ -2628,7 +3189,10 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
         onChange={(rateInputMode) => setFinancing({ rateInputMode })}
         options={[
           { value: "rate", label: t("transaction.advanced.inputModeRate") },
-          { value: "installment", label: t("transaction.advanced.inputModeInstallment") },
+          {
+            value: "installment",
+            label: t("transaction.advanced.inputModeInstallment"),
+          },
         ]}
       />
       {isInstallmentMode ? (
@@ -2636,7 +3200,9 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
           id="financing-installment"
           label={t("transaction.advanced.installmentAmount")}
           value={financing.installmentAmount ?? 0}
-          onValueChange={(installmentAmount) => setFinancing({ installmentAmount })}
+          onValueChange={(installmentAmount) =>
+            setFinancing({ installmentAmount })
+          }
         />
       ) : (
         <>
@@ -2645,7 +3211,10 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
             value={financing.interestSystem}
             onChange={(interestSystem) => setFinancing({ interestSystem })}
             options={[
-              { value: "simple", label: t("transaction.advanced.systemSimple") },
+              {
+                value: "simple",
+                label: t("transaction.advanced.systemSimple"),
+              },
               { value: "price", label: t("transaction.advanced.systemPrice") },
               { value: "sac", label: t("transaction.advanced.systemSac") },
             ]}
@@ -2665,7 +3234,10 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
                 value={financing.rate ?? ""}
                 onChange={(event) =>
                   setFinancing({
-                    rate: event.target.value === "" ? undefined : Number(event.target.value),
+                    rate:
+                      event.target.value === ""
+                        ? undefined
+                        : Number(event.target.value),
                   })
                 }
               />
@@ -2675,8 +3247,14 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
               value={financing.ratePeriod}
               onChange={(ratePeriod) => setFinancing({ ratePeriod })}
               options={[
-                { value: "monthly", label: t("transaction.advanced.ratePeriodMonthly") },
-                { value: "annual", label: t("transaction.advanced.ratePeriodAnnual") },
+                {
+                  value: "monthly",
+                  label: t("transaction.advanced.ratePeriodMonthly"),
+                },
+                {
+                  value: "annual",
+                  label: t("transaction.advanced.ratePeriodAnnual"),
+                },
               ]}
             />
           </div>
@@ -2702,21 +3280,38 @@ function FinancingFields({ value, onChange }: Pick<Props, "value" | "onChange">)
   );
 }
 
-function FinancingPreview({ amount, installmentCount, value }: Omit<Props, "onChange">) {
+function FinancingPreview({
+  amount,
+  installmentCount,
+  value,
+}: Omit<Props, "onChange">) {
   const { t, formatCurrency, formatNumber } = useI18n();
   const preview = tryResolvePreview(amount, installmentCount, value);
 
   if (!preview) {
-    return <p className="text-xs text-destructive">{t("transaction.advanced.previewError")}</p>;
+    return (
+      <p className="text-xs text-destructive">
+        {t("transaction.advanced.previewError")}
+      </p>
+    );
   }
 
   const rows = preview.schedule.rows;
   const percent = (rate: number) => `${formatNumber(rate * 100)}%`;
   const items: [string, string][] = [
     [t("transaction.advanced.firstPayment"), formatCurrency(rows[0].payment)],
-    [t("transaction.advanced.lastPayment"), formatCurrency(rows[rows.length - 1].payment)],
-    [t("transaction.advanced.totalInterest"), formatCurrency(preview.schedule.totals.interest)],
-    [t("transaction.advanced.totalPayable"), formatCurrency(preview.schedule.totals.payable)],
+    [
+      t("transaction.advanced.lastPayment"),
+      formatCurrency(rows[rows.length - 1].payment),
+    ],
+    [
+      t("transaction.advanced.totalInterest"),
+      formatCurrency(preview.schedule.totals.interest),
+    ],
+    [
+      t("transaction.advanced.totalPayable"),
+      formatCurrency(preview.schedule.totals.payable),
+    ],
     [
       t("transaction.advanced.cet"),
       `${percent(preview.cet.monthly)} ${t("transaction.advanced.perMonth")} · ${percent(preview.cet.annual)} ${t("transaction.advanced.perYear")}`,
@@ -2750,10 +3345,17 @@ export function TransactionAdvancedOptions({
 }: Props) {
   const { t, formatCurrency } = useI18n();
   const context = useFundingContext(value.enabled);
-  const firstCharge = getFirstChargeFromBalance(amount, installmentCount, value);
+  const firstCharge = getFirstChargeFromBalance(
+    amount,
+    installmentCount,
+    value,
+  );
 
   return (
-    <Collapsible open={value.enabled} className="flex flex-col gap-4 rounded-xl border border-border/40 p-4">
+    <Collapsible
+      open={value.enabled}
+      className="flex flex-col gap-4 rounded-xl border border-border/40 p-4"
+    >
       <ToggleRow
         id="advanced-options"
         label={t("transaction.advanced.toggle")}
@@ -2766,14 +3368,21 @@ export function TransactionAdvancedOptions({
           value={value.fundingMode}
           onChange={(fundingMode) => onChange({ ...value, fundingMode })}
           options={[
-            { value: "balance", label: t("transaction.advanced.fundingBalance") },
-            { value: "savings", label: t("transaction.advanced.fundingSavings") },
+            {
+              value: "balance",
+              label: t("transaction.advanced.fundingBalance"),
+            },
+            {
+              value: "savings",
+              label: t("transaction.advanced.fundingSavings"),
+            },
             { value: "split", label: t("transaction.advanced.fundingSplit") },
           ]}
         />
         {context ? (
           <p className="text-xs text-muted-foreground">
-            {t("transaction.advanced.savedTotalHint")}: <span>{formatCurrency(context.totalSaved)}</span>
+            {t("transaction.advanced.savedTotalHint")}:{" "}
+            <span>{formatCurrency(context.totalSaved)}</span>
           </p>
         ) : null}
         {value.fundingMode === "split" ? (
@@ -2782,7 +3391,9 @@ export function TransactionAdvancedOptions({
               id="funding-savings-part"
               label={t("transaction.advanced.savingsPart")}
               value={value.savingsAmount}
-              onValueChange={(savingsAmount) => onChange({ ...value, savingsAmount })}
+              onValueChange={(savingsAmount) =>
+                onChange({ ...value, savingsAmount })
+              }
             />
             <p className="text-xs text-muted-foreground">
               {t("transaction.advanced.balancePart")}:{" "}
@@ -2794,17 +3405,25 @@ export function TransactionAdvancedOptions({
           id="advanced-interest"
           label={t("transaction.advanced.interestToggle")}
           checked={value.interestEnabled}
-          onCheckedChange={(interestEnabled) => onChange({ ...value, interestEnabled })}
+          onCheckedChange={(interestEnabled) =>
+            onChange({ ...value, interestEnabled })
+          }
         />
         {value.interestEnabled ? (
           <>
             <FinancingFields value={value} onChange={onChange} />
-            <FinancingPreview amount={amount} installmentCount={installmentCount} value={value} />
+            <FinancingPreview
+              amount={amount}
+              installmentCount={installmentCount}
+              value={value}
+            />
           </>
         ) : null}
         {context && firstCharge > context.availableBalance ? (
           <Alert>
-            <AlertDescription>{t("transaction.advanced.balanceAlert")}</AlertDescription>
+            <AlertDescription>
+              {t("transaction.advanced.balanceAlert")}
+            </AlertDescription>
           </Alert>
         ) : null}
       </CollapsibleContent>
@@ -2827,21 +3446,25 @@ The saved-total hint is split across two nodes (`: ` and a `<span>`), so that `f
      const interestOn = advanced.enabled && advanced.interestEnabled;
      const canInstallment =
        formData.type === "expense" &&
-       (interestOn || canUseInstallments(selectedPaymentMethod, selectedPaymentMethodLabel));
+       (interestOn ||
+         canUseInstallments(selectedPaymentMethod, selectedPaymentMethodLabel));
      ```
 
      In `handlePaymentMethodChange`, keep the count when `interestOn` is true: `installmentCount: nextCanInstallment || interestOn ? formData.installmentCount : 1`.
+
   5. In `TransactionFormView`, render the section after `<TransactionDateAndInstallments …/>`, for expenses only:
 
      ```tsx
-     {formData.type === "expense" ? (
-       <TransactionAdvancedOptions
-         amount={formData.amount}
-         installmentCount={formData.installmentCount}
-         value={props.advanced}
-         onChange={props.setAdvanced}
-       />
-     ) : null}
+     {
+       formData.type === "expense" ? (
+         <TransactionAdvancedOptions
+           amount={formData.amount}
+           installmentCount={formData.installmentCount}
+           value={props.advanced}
+           onChange={props.setAdvanced}
+         />
+       ) : null;
+     }
      ```
 
 - [ ] **Step 6: Map the new fields in `transactions-screen.tsx`.** `buildNewTransactionInput` becomes:
@@ -2859,7 +3482,9 @@ function buildNewTransactionInput(
     notes: data.notes?.trim() || undefined,
     paymentMethod: data.paymentMethod === "none" ? "" : data.paymentMethod,
     type: data.type,
-    ...(data.savingsFundedAmount ? { savingsFundedAmount: data.savingsFundedAmount } : {}),
+    ...(data.savingsFundedAmount
+      ? { savingsFundedAmount: data.savingsFundedAmount }
+      : {}),
     ...(data.financing ? { financing: data.financing } : {}),
   };
 }
@@ -2884,11 +3509,20 @@ describe("advanced options", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<TransactionForm {...baseProps({ onSubmit })} />);
     fillRequiredFields();
-    await userEvent.click(screen.getByRole("switch", { name: "transaction.advanced.toggle" }));
-    await userEvent.click(screen.getByRole("radio", { name: "transaction.advanced.fundingSavings" }));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "transaction.advanced.toggle" }),
+    );
+    await userEvent.click(
+      screen.getByRole("radio", {
+        name: "transaction.advanced.fundingSavings",
+      }),
+    );
     submit();
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ amount: 100, savingsFundedAmount: 100 });
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      amount: 100,
+      savingsFundedAmount: 100,
+    });
   });
 
   it("enables the installment count on a debit method when interest is on, and submits financing", async () => {
@@ -2896,13 +3530,24 @@ describe("advanced options", () => {
     render(<TransactionForm {...baseProps({ onSubmit })} />);
     fillRequiredFields();
     expect(screen.queryByText("Installments")).toBeNull();
-    await userEvent.click(screen.getByRole("switch", { name: "transaction.advanced.toggle" }));
-    await userEvent.click(screen.getByRole("switch", { name: "transaction.advanced.interestToggle" }));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "transaction.advanced.toggle" }),
+    );
+    await userEvent.click(
+      screen.getByRole("switch", {
+        name: "transaction.advanced.interestToggle",
+      }),
+    );
     expect(screen.getByText("Installments")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("transaction.advanced.rate"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("transaction.advanced.rate"), {
+      target: { value: "2" },
+    });
     submit();
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0][0].financing).toMatchObject({ rate: 2, rateInputMode: "rate" });
+    expect(onSubmit.mock.calls[0][0].financing).toMatchObject({
+      rate: 2,
+      rateInputMode: "rate",
+    });
   });
 });
 ```
@@ -2921,12 +3566,14 @@ Expected: every dashboard test passes, including the untouched "submits the expe
 ### Task 8: The financing breakdown in the details dialog
 
 **Files:**
+
 - Create: `components/dashboard/financing-breakdown.tsx`
 - Modify: `components/dashboard/transactions-screen.tsx`, specifically `TransactionDetailsDialogMainContent` (~1891)
 - Modify: `lib/i18n.tsx` (keys in `en` and in `pt-BR`)
 - Test: `tests/dashboard/financing-breakdown.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `getFinancingBreakdownAction(planId)` (Task 6), `type FinancingBreakdown` (Task 5), and `Transaction.financingGroupId` (Task 3)
 - Produces: `<FinancingBreakdown planId={string} />`
 
@@ -2983,7 +3630,9 @@ import { describe, expect, it, vi } from "vitest";
 import { FinancingBreakdown } from "@/components/dashboard/financing-breakdown";
 import { buildFinancingBreakdown } from "@/lib/finance/financing";
 
-const { getFinancingBreakdownAction } = vi.hoisted(() => ({ getFinancingBreakdownAction: vi.fn() }));
+const { getFinancingBreakdownAction } = vi.hoisted(() => ({
+  getFinancingBreakdownAction: vi.fn(),
+}));
 vi.mock("@/app/transactions/actions", () => ({ getFinancingBreakdownAction }));
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({
@@ -2997,11 +3646,29 @@ vi.mock("@/lib/i18n", () => ({
 const PLAN_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const breakdown = buildFinancingBreakdown(
   {
-    operationType: "purchase", interestSystem: "price", rateInputMode: "rate", rate: 12,
-    ratePeriod: "annual", principal: 1000, downPayment: 0, fees: 0, installmentCount: 1,
+    operationType: "purchase",
+    interestSystem: "price",
+    rateInputMode: "rate",
+    rate: 12,
+    ratePeriod: "annual",
+    principal: 1000,
+    downPayment: 0,
+    fees: 0,
+    installmentCount: 1,
     savingsFundedAmount: 0,
   },
-  [{ id: "r1", date: "2030-01-15", amount: 1009.49, kind: "expense", installmentNumber: 1, principalPortion: 1000, interestPortion: 9.49, savingsFundedAmount: 0 }],
+  [
+    {
+      id: "r1",
+      date: "2030-01-15",
+      amount: 1009.49,
+      kind: "expense",
+      installmentNumber: 1,
+      principalPortion: 1000,
+      interestPortion: 9.49,
+      savingsFundedAmount: 0,
+    },
+  ],
   "2029-12-31",
 );
 
@@ -3075,7 +3742,9 @@ export function FinancingBreakdown({ planId }: { readonly planId: string }) {
   }, [planId]);
 
   if (state.status === "loading") {
-    return <p className="text-xs text-muted-foreground">{t("financing.loading")}</p>;
+    return (
+      <p className="text-xs text-muted-foreground">{t("financing.loading")}</p>
+    );
   }
   if (state.status === "error") {
     return <p className="text-xs text-destructive">{t("financing.error")}</p>;
@@ -3103,7 +3772,10 @@ export function FinancingBreakdown({ planId }: { readonly planId: string }) {
   ];
 
   if (plan.ratePeriod === "annual") {
-    cards.push([t("financing.equivalentMonthly"), `${percent(monthlyRate)} ${perMonth}`]);
+    cards.push([
+      t("financing.equivalentMonthly"),
+      `${percent(monthlyRate)} ${perMonth}`,
+    ]);
   }
 
   return (
@@ -3132,17 +3804,30 @@ export function FinancingBreakdown({ planId }: { readonly planId: string }) {
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.id} className={row.isPaid ? "text-muted-foreground" : undefined}>
+              <TableRow
+                key={row.id}
+                className={row.isPaid ? "text-muted-foreground" : undefined}
+              >
                 <TableCell>
                   {row.number ?? t("financing.table.downPayment")}
                   {row.isPaid ? ` · ${t("financing.paid")}` : ""}
                 </TableCell>
                 <TableCell>{formatDate(row.date)}</TableCell>
-                <TableCell className="tabular-nums">{formatCurrency(row.payment)}</TableCell>
-                <TableCell className="tabular-nums">{formatCurrency(row.principal)}</TableCell>
-                <TableCell className="tabular-nums">{formatCurrency(row.interest)}</TableCell>
-                <TableCell className="tabular-nums">{formatCurrency(row.savingsFunded)}</TableCell>
-                <TableCell className="tabular-nums">{formatCurrency(row.balanceAfter)}</TableCell>
+                <TableCell className="tabular-nums">
+                  {formatCurrency(row.payment)}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {formatCurrency(row.principal)}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {formatCurrency(row.interest)}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {formatCurrency(row.savingsFunded)}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {formatCurrency(row.balanceAfter)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -3158,9 +3843,11 @@ Check what `useI18n().formatDate` accepts in `lib/i18n.tsx` (~line 1337). If it 
 - [ ] **Step 5: Wire it into the dialog.** In `components/dashboard/transactions-screen.tsx`, import `FinancingBreakdown` from `./financing-breakdown`. Inside `TransactionDetailsDialogMainContent`, add this before the edit form:
 
 ```tsx
-      {selectedTransaction?.financingGroupId ? (
-        <FinancingBreakdown planId={selectedTransaction.financingGroupId} />
-      ) : null}
+{
+  selectedTransaction?.financingGroupId ? (
+    <FinancingBreakdown planId={selectedTransaction.financingGroupId} />
+  ) : null;
+}
 ```
 
 The existing `tests/dashboard/transactions-screen-details.test.tsx` uses transactions without `financingGroupId`, so it is unaffected.
@@ -3177,6 +3864,7 @@ Expected: all of them pass.
 ### Task 9: Documentation
 
 **Files:**
+
 - Rewrite: `docs/decisions/interest-bearing-debt-architecture.md`
 - Modify: `docs/architecture.md` ("Finance model", ~line 31)
 - Modify: `docs/database.md` (tables list, migrations list, transaction fields, functions)
@@ -3247,4 +3935,3 @@ Expected: only the files listed in this plan are changed or new. `package.json` 
 - [ ] **Step 2: Check production's current state.** Run `list_migrations` on `xmchbjntitcwwjetxwug`. Expected: 001–010 are applied and 011 is not. If anything diverges, stop and report it.
 - [ ] **Step 3: Apply.** Use `apply_migration` (`project_id: xmchbjntitcwwjetxwug`, `name: add_financing_plans`, `query` set to the file contents). The migration is additive (new columns have defaults, and the table is new), so it does not break the code currently in production. It must go in **before** the deploy of this code, because the new inserts send columns that only exist after 011.
 - [ ] **Step 4: Check.** Run `get_advisors` (security) with no new warnings, and `execute_sql`: `select count(*) from financing_plans;` → 0, with no error.
-

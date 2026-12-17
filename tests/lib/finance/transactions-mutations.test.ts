@@ -43,7 +43,10 @@ const INVOICE_CREDIT_CARD_ID = "77777777-7777-4777-8777-777777777777";
 // to Supabase for the multi-row installment insert path.
 function qb(
   response: { data?: unknown; error?: unknown },
-  hooks: { onInsert?: (rows: unknown) => void; onUpdate?: (payload: unknown) => void } = {},
+  hooks: {
+    onInsert?: (rows: unknown) => void;
+    onUpdate?: (payload: unknown) => void;
+  } = {},
 ) {
   const builder: Record<string, unknown> = {};
   const chain = () => builder;
@@ -72,8 +75,10 @@ function qb(
       hooks.onUpdate?.(payload);
       return builder;
     },
-    then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
-      Promise.resolve(response).then(resolve, reject),
+    then: (
+      resolve: (value: unknown) => void,
+      reject: (reason: unknown) => void,
+    ) => Promise.resolve(response).then(resolve, reject),
   });
   return builder;
 }
@@ -102,7 +107,10 @@ function makeSupabase(
   };
 }
 
-function setup(fromResponses: unknown[] = [], opts: { createdAt?: string | null } = {}) {
+function setup(
+  fromResponses: unknown[] = [],
+  opts: { createdAt?: string | null } = {},
+) {
   const supabase = makeSupabase(fromResponses, opts);
   captureBatch(supabase);
   vi.mocked(createClient).mockResolvedValue(supabase as never);
@@ -125,17 +133,19 @@ function captureBatch(
 ) {
   const calls: BatchCall[] = [];
   batchCalls = calls;
-  supabase.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
-    if (name !== "save_transaction_batch") {
-      return { data: opts.savedTotal ?? 0, error: null };
-    }
-    calls.push({
-      plan: args.p_plan as BatchCall["plan"],
-      rows: args.p_rows as BatchCall["rows"],
-      deleteIds: args.p_delete_ids as BatchCall["deleteIds"],
-    });
-    return { error: opts.error ?? null };
-  });
+  supabase.rpc.mockImplementation(
+    async (name: string, args: Record<string, unknown>) => {
+      if (name !== "save_transaction_batch") {
+        return { data: opts.savedTotal ?? 0, error: null };
+      }
+      calls.push({
+        plan: args.p_plan as BatchCall["plan"],
+        rows: args.p_rows as BatchCall["rows"],
+        deleteIds: args.p_delete_ids as BatchCall["deleteIds"],
+      });
+      return { error: opts.error ?? null };
+    },
+  );
   return calls;
 }
 
@@ -242,12 +252,15 @@ describe("createTransaction", () => {
     ["a non-integer", 2.5],
     ["below 1", 0],
     ["above 120", 121],
-  ])("throws for an installment count that is %s", async (_label, installmentCount) => {
-    setup([]);
-    await expect(
-      createTransaction({ ...validInput, installmentCount }),
-    ).rejects.toThrow("Installment count is invalid.");
-  });
+  ])(
+    "throws for an installment count that is %s",
+    async (_label, installmentCount) => {
+      setup([]);
+      await expect(
+        createTransaction({ ...validInput, installmentCount }),
+      ).rejects.toThrow("Installment count is invalid.");
+    },
+  );
 
   it("converts a dd/MM/yyyy date to ISO before saving", async () => {
     let captured: unknown;
@@ -315,10 +328,9 @@ describe("createTransaction", () => {
 
   it("does not filter any occurrence when the user's created_at is unparseable", async () => {
     let captured: unknown;
-    setup(
-      [qb({ error: null }, { onInsert: (rows) => (captured = rows) })],
-      { createdAt: "not-a-real-date" },
-    );
+    setup([qb({ error: null }, { onInsert: (rows) => (captured = rows) })], {
+      createdAt: "not-a-real-date",
+    });
     await expect(createTransaction(validInput)).resolves.toBeUndefined();
     expect(Array.isArray(captured) && captured.length).toBe(1);
   });
@@ -334,10 +346,9 @@ describe("createTransaction", () => {
 
   it("drops only the occurrences before the user creation month", async () => {
     let captured: unknown;
-    setup(
-      [qb({ error: null }, { onInsert: (rows) => (captured = rows) })],
-      { createdAt: "2030-02-01T00:00:00.000Z" },
-    );
+    setup([qb({ error: null }, { onInsert: (rows) => (captured = rows) })], {
+      createdAt: "2030-02-01T00:00:00.000Z",
+    });
     await expect(
       createTransaction({
         ...validInput,
@@ -563,7 +574,10 @@ describe("updateTransaction", () => {
     setup([
       qb({ data: { id: CATEGORY_ID }, error: null }),
       qb({ data: { id: PAYMENT_METHOD_ID }, error: null }),
-      qb({ error: null }, { onUpdate: (payload) => (capturedPayload = payload) }),
+      qb(
+        { error: null },
+        { onUpdate: (payload) => (capturedPayload = payload) },
+      ),
     ]);
     await expect(
       updateTransaction({
@@ -578,7 +592,8 @@ describe("updateTransaction", () => {
 
   it("links, keeps and clears the goal on an expense", async () => {
     const payloads: Record<string, unknown>[] = [];
-    const onUpdate = (payload: unknown) => payloads.push(payload as Record<string, unknown>);
+    const onUpdate = (payload: unknown) =>
+      payloads.push(payload as Record<string, unknown>);
     setup([
       qb({ data: { id: GOAL_ID }, error: null }),
       qb({ error: null }, { onUpdate }),
@@ -748,10 +763,7 @@ describe("deleteInstallments", () => {
   });
 
   it("delegates to deleteTransaction when the transaction is not an installment", async () => {
-    setup([
-      qb({ data: nonInstallmentRow, error: null }),
-      qb({ error: null }),
-    ]);
+    setup([qb({ data: nonInstallmentRow, error: null }), qb({ error: null })]);
     await expect(
       deleteInstallments({
         scope: "all",
@@ -1042,46 +1054,92 @@ describe("createTransaction — savings funding and financing", () => {
 
   it("keeps the linear installment payload byte-identical without savings or financing", async () => {
     let captured: Row[] = [];
-    setup([qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) })]);
+    setup([
+      qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
+    ]);
     await createTransaction({ ...expense, amount: 300, installmentCount: 3 });
     expect(captured.map((row) => Object.keys(row).sort())).toEqual(
-      Array(3).fill(
-        ["amount", "category_id", "date", "description", "installment_group_id", "installment_number", "installment_total", "kind", "notes", "payment_method_id", "user_id"],
-      ),
+      Array(3).fill([
+        "amount",
+        "category_id",
+        "date",
+        "description",
+        "installment_group_id",
+        "installment_number",
+        "installment_total",
+        "kind",
+        "notes",
+        "payment_method_id",
+        "user_id",
+      ]),
     );
   });
 
   it("funds a lump-sum expense entirely from savings", async () => {
     let captured: Row[] = [];
-    const supabase = setup([qb({ data: [], error: null }), qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) })]);
+    const supabase = setup([
+      qb({ data: [], error: null }),
+      qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
+    ]);
     supabase.rpc.mockResolvedValue({ data: 800, error: null });
-    await createTransaction({ ...expense, amount: 500, installmentCount: 1, savingsFundedAmount: 500 });
+    await createTransaction({
+      ...expense,
+      amount: 500,
+      installmentCount: 1,
+      savingsFundedAmount: 500,
+    });
     expect(captured).toHaveLength(1);
-    expect(captured[0]).toMatchObject({ amount: 500, savings_funded_amount: 500 });
+    expect(captured[0]).toMatchObject({
+      amount: 500,
+      savings_funded_amount: 500,
+    });
     expect(captured[0]).not.toHaveProperty("financing_plan_id");
   });
 
   it("spreads savings evenly over linear installments", async () => {
     let captured: Row[] = [];
-    const supabase = setup([qb({ data: [], error: null }), qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) })]);
+    const supabase = setup([
+      qb({ data: [], error: null }),
+      qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
+    ]);
     supabase.rpc.mockResolvedValue({ data: 800, error: null });
-    await createTransaction({ ...expense, amount: 300, installmentCount: 3, savingsFundedAmount: 150 });
-    expect(captured.map((row) => row.savings_funded_amount)).toEqual([50, 50, 50]);
+    await createTransaction({
+      ...expense,
+      amount: 300,
+      installmentCount: 3,
+      savingsFundedAmount: 150,
+    });
+    expect(captured.map((row) => row.savings_funded_amount)).toEqual([
+      50, 50, 50,
+    ]);
   });
 
   it("allocates savings after dropping rows before the user creation month", async () => {
-    const supabase = setup([qb({ data: [], error: null })], { createdAt: "2030-03-01T00:00:00.000Z" });
+    const supabase = setup([qb({ data: [], error: null })], {
+      createdAt: "2030-03-01T00:00:00.000Z",
+    });
     supabase.rpc.mockResolvedValue({ data: 5000, error: null });
     await expect(
-      createTransaction({ ...expense, amount: 300, installmentCount: 3, savingsFundedAmount: 250 }),
+      createTransaction({
+        ...expense,
+        amount: 300,
+        installmentCount: 3,
+        savingsFundedAmount: 250,
+      }),
     ).rejects.toThrow("savings_exceeds_total");
   });
 
   it("rejects savings already committed to rows dated after this month", async () => {
-    const supabase = setup([qb({ data: [{ savings_funded_amount: 900 }], error: null })]);
+    const supabase = setup([
+      qb({ data: [{ savings_funded_amount: 900 }], error: null }),
+    ]);
     supabase.rpc.mockResolvedValue({ data: 1000, error: null });
     await expect(
-      createTransaction({ ...expense, installmentCount: 1, savingsFundedAmount: 200 }),
+      createTransaction({
+        ...expense,
+        installmentCount: 1,
+        savingsFundedAmount: 200,
+      }),
     ).rejects.toThrow("Savings funded amount exceeds the saved total.");
   });
 
@@ -1089,26 +1147,36 @@ describe("createTransaction — savings funding and financing", () => {
     const supabase = setup([qb({ data: [], error: null })]);
     supabase.rpc.mockResolvedValue({ data: 100, error: null });
     await expect(
-      createTransaction({ ...expense, installmentCount: 1, savingsFundedAmount: 200 }),
+      createTransaction({
+        ...expense,
+        installmentCount: 1,
+        savingsFundedAmount: 200,
+      }),
     ).rejects.toThrow("Savings funded amount exceeds the saved total.");
   });
 
-  it.each([-1, Number.NaN])("rejects an invalid savings amount %s", async (savingsFundedAmount) => {
-    setup([]);
-    await expect(createTransaction({ ...expense, savingsFundedAmount })).rejects.toThrow(
-      "Savings funded amount is invalid.",
-    );
-  });
+  it.each([-1, Number.NaN])(
+    "rejects an invalid savings amount %s",
+    async (savingsFundedAmount) => {
+      setup([]);
+      await expect(
+        createTransaction({ ...expense, savingsFundedAmount }),
+      ).rejects.toThrow("Savings funded amount is invalid.");
+    },
+  );
 
   describe("goal link", () => {
-
     it("stamps goal_id on every plain installment row", async () => {
       let captured: Row[] = [];
       setup([
         qb({ data: { id: GOAL_ID }, error: null }),
         qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
       ]);
-      await createTransaction({ ...expense, installmentCount: 2, goalId: GOAL_ID });
+      await createTransaction({
+        ...expense,
+        installmentCount: 2,
+        goalId: GOAL_ID,
+      });
       expect(captured.map((row) => row.goal_id)).toEqual([GOAL_ID, GOAL_ID]);
     });
 
@@ -1121,35 +1189,44 @@ describe("createTransaction — savings funding and financing", () => {
 
     it("rejects an invalid goal id", async () => {
       setup([]);
-      await expect(createTransaction({ ...expense, goalId: "nope" })).rejects.toThrow("Goal is invalid.");
+      await expect(
+        createTransaction({ ...expense, goalId: "nope" }),
+      ).rejects.toThrow("Goal is invalid.");
     });
 
     it.each([
       ["an income", { type: "income" as const }],
-      ["a loan", { financing: { ...financing, operationType: "loan" as const } }],
+      [
+        "a loan",
+        { financing: { ...financing, operationType: "loan" as const } },
+      ],
     ])("rejects linking %s to a goal", async (_label, patch) => {
       setup([]);
-      await expect(createTransaction({ ...expense, goalId: GOAL_ID, ...patch })).rejects.toThrow(
-        "Only expenses can be linked to a goal.",
-      );
+      await expect(
+        createTransaction({ ...expense, goalId: GOAL_ID, ...patch }),
+      ).rejects.toThrow("Only expenses can be linked to a goal.");
     });
 
     it("rejects a goal the user does not own", async () => {
       setup([qb({ data: null, error: null })]);
-      await expect(createTransaction({ ...expense, goalId: GOAL_ID })).rejects.toThrow("Goal is invalid.");
+      await expect(
+        createTransaction({ ...expense, goalId: GOAL_ID }),
+      ).rejects.toThrow("Goal is invalid.");
     });
 
     it("surfaces a goal validation error", async () => {
       setup([qb({ data: null, error: { message: "goal boom" } })]);
-      await expect(createTransaction({ ...expense, goalId: GOAL_ID })).rejects.toThrow(
-        "Unable to validate goal: goal boom",
-      );
+      await expect(
+        createTransaction({ ...expense, goalId: GOAL_ID }),
+      ).rejects.toThrow("Unable to validate goal: goal boom");
     });
   });
 
   it("rejects savings funding or financing on non-expenses", async () => {
     setup([]);
-    await expect(createTransaction({ ...expense, type: "income", financing })).rejects.toThrow(
+    await expect(
+      createTransaction({ ...expense, type: "income", financing }),
+    ).rejects.toThrow(
       "Savings funding and financing are only available for expenses.",
     );
   });
@@ -1159,16 +1236,21 @@ describe("createTransaction — savings funding and financing", () => {
       qb({ data: { id: CATEGORY_ID }, error: null }), // assertUserCategory
       qb({ data: { group_type: "savings" }, error: null }), // assertNonSavingsCategory
     ]);
-    await expect(createTransaction({ ...expense, category: CATEGORY_ID, financing })).rejects.toThrow(
+    await expect(
+      createTransaction({ ...expense, category: CATEGORY_ID, financing }),
+    ).rejects.toThrow(
       "Savings categories cannot be financed or funded from savings.",
     );
   });
 
   it("propagates a category group lookup error", async () => {
-    setup([qb({ data: { id: CATEGORY_ID }, error: null }), qb({ data: null, error: { message: "boom" } })]);
-    await expect(createTransaction({ ...expense, category: CATEGORY_ID, financing })).rejects.toThrow(
-      "Unable to validate category: boom",
-    );
+    setup([
+      qb({ data: { id: CATEGORY_ID }, error: null }),
+      qb({ data: null, error: { message: "boom" } }),
+    ]);
+    await expect(
+      createTransaction({ ...expense, category: CATEGORY_ID, financing }),
+    ).rejects.toThrow("Unable to validate category: boom");
   });
 
   it("accepts a non-savings category", async () => {
@@ -1177,7 +1259,9 @@ describe("createTransaction — savings funding and financing", () => {
       qb({ data: { group_type: "needs" }, error: null }),
     ]);
     captureBatch(supabase);
-    await expect(createTransaction({ ...expense, category: CATEGORY_ID, financing })).resolves.toBeUndefined();
+    await expect(
+      createTransaction({ ...expense, category: CATEGORY_ID, financing }),
+    ).resolves.toBeUndefined();
   });
 
   it("rejects a financed date before the user creation month", async () => {
@@ -1195,46 +1279,86 @@ describe("createTransaction — savings funding and financing", () => {
     const plan = calls[0].plan as Row;
     const rows = calls[0].rows;
     expect(plan).toMatchObject({
-      operation_type: "purchase", interest_system: "price", rate_input_mode: "rate",
-      rate: 2, rate_period: "monthly", principal: 1000, down_payment: 0, fees: 0,
-      installment_count: 12, savings_funded_amount: 0, user_id: USER_ID,
+      operation_type: "purchase",
+      interest_system: "price",
+      rate_input_mode: "rate",
+      rate: 2,
+      rate_period: "monthly",
+      principal: 1000,
+      down_payment: 0,
+      fees: 0,
+      installment_count: 12,
+      savings_funded_amount: 0,
+      user_id: USER_ID,
     });
     expect(rows).toHaveLength(12);
     expect(rows[0]).toMatchObject({
-      amount: 94.56, principal_portion: 74.56, interest_portion: 20, date: "2030-01-15",
-      installment_group_id: plan.id, financing_plan_id: plan.id, installment_number: 1,
-      installment_total: 12, description: "Notebook (1/12)", kind: "expense", savings_funded_amount: 0,
+      amount: 94.56,
+      principal_portion: 74.56,
+      interest_portion: 20,
+      date: "2030-01-15",
+      installment_group_id: plan.id,
+      financing_plan_id: plan.id,
+      installment_number: 1,
+      installment_total: 12,
+      description: "Notebook (1/12)",
+      kind: "expense",
+      savings_funded_amount: 0,
     });
     expect(rows[11]).toMatchObject({ amount: 94.54, date: "2030-12-15" });
   });
 
   it("adds a down-payment row on the date and shifts installments one month", async () => {
     const calls = captureBatch(setup([]));
-    await createTransaction({ ...expense, financing: { ...financing, downPayment: 200, fees: 50 } });
+    await createTransaction({
+      ...expense,
+      financing: { ...financing, downPayment: 200, fees: 50 },
+    });
     const rows = calls[0].rows;
     const plan = calls[0].plan as Row;
     expect(rows).toHaveLength(13);
     expect(rows[0]).toMatchObject({
-      amount: 200, date: "2030-01-15", description: "Notebook", installment_group_id: null,
-      installment_number: null, financing_plan_id: plan.id, principal_portion: 200, interest_portion: 0,
+      amount: 200,
+      date: "2030-01-15",
+      description: "Notebook",
+      installment_group_id: null,
+      installment_number: null,
+      financing_plan_id: plan.id,
+      principal_portion: 200,
+      interest_portion: 0,
     });
     expect(rows[1]).toMatchObject({ amount: 80.38, date: "2030-02-15" });
   });
 
   it("creates a loan income row and starts installments next month", async () => {
     const calls = captureBatch(setup([]));
-    await createTransaction({ ...expense, financing: { ...financing, operationType: "loan" } });
+    await createTransaction({
+      ...expense,
+      financing: { ...financing, operationType: "loan" },
+    });
     const rows = calls[0].rows;
     const income = rows.find((row) => row.kind === "income");
-    expect(income).toMatchObject({ amount: 1000, category_id: null, date: "2030-01-15", savings_funded_amount: 0 });
-    expect(rows.filter((row) => row.kind === "expense")[0]).toMatchObject({ date: "2030-02-15" });
+    expect(income).toMatchObject({
+      amount: 1000,
+      category_id: null,
+      date: "2030-01-15",
+      savings_funded_amount: 0,
+    });
+    expect(rows.filter((row) => row.kind === "expense")[0]).toMatchObject({
+      date: "2030-02-15",
+    });
   });
 
   it("stores the solved monthly rate in installment mode", async () => {
     const calls = captureBatch(setup([]));
     await createTransaction({
       ...expense,
-      financing: { ...financing, rateInputMode: "installment", rate: undefined, installmentAmount: 94.56 },
+      financing: {
+        ...financing,
+        rateInputMode: "installment",
+        rate: undefined,
+        installmentAmount: 94.56,
+      },
     });
     const plan = calls[0].plan as Row;
     expect(plan.rate_period).toBe("monthly");
@@ -1245,12 +1369,23 @@ describe("createTransaction — savings funding and financing", () => {
   it("spreads savings over financed expense rows only", async () => {
     const supabase = setup([qb({ data: [], error: null })]);
     const calls = captureBatch(supabase, { savedTotal: 5000 });
-    await createTransaction({ ...expense, savingsFundedAmount: 100, financing: { ...financing, operationType: "loan" } });
+    await createTransaction({
+      ...expense,
+      savingsFundedAmount: 100,
+      financing: { ...financing, operationType: "loan" },
+    });
     const rows = calls[0].rows;
     const plan = calls[0].plan as Row;
     expect(plan.savings_funded_amount).toBe(100);
-    expect(rows.find((row) => row.kind === "income")?.savings_funded_amount).toBe(0);
-    expect(rows.filter((row) => row.kind === "expense").map((row) => row.savings_funded_amount).slice(0, 2)).toEqual([8.33, 8.33]);
+    expect(
+      rows.find((row) => row.kind === "income")?.savings_funded_amount,
+    ).toBe(0);
+    expect(
+      rows
+        .filter((row) => row.kind === "expense")
+        .map((row) => row.savings_funded_amount)
+        .slice(0, 2),
+    ).toEqual([8.33, 8.33]);
   });
 
   it("throws when the atomic batch fails, with nothing to compensate", async () => {
@@ -1264,18 +1399,23 @@ describe("createTransaction — savings funding and financing", () => {
 
   it("propagates the saved-total RPC error", async () => {
     const supabase = setup([qb({ data: [], error: null })]);
-    supabase.rpc.mockResolvedValue({ data: null, error: { message: "rpc boom" } });
-    await expect(createTransaction({ ...expense, savingsFundedAmount: 10 })).rejects.toThrow(
-      "Unable to calculate total saved: rpc boom",
-    );
+    supabase.rpc.mockResolvedValue({
+      data: null,
+      error: { message: "rpc boom" },
+    });
+    await expect(
+      createTransaction({ ...expense, savingsFundedAmount: 10 }),
+    ).rejects.toThrow("Unable to calculate total saved: rpc boom");
   });
 
   it("propagates the committed-savings query error", async () => {
-    const supabase = setup([qb({ data: null, error: { message: "query boom" } })]);
+    const supabase = setup([
+      qb({ data: null, error: { message: "query boom" } }),
+    ]);
     supabase.rpc.mockResolvedValue({ data: 5000, error: null });
-    await expect(createTransaction({ ...expense, savingsFundedAmount: 10 })).rejects.toThrow(
-      "Unable to load committed savings: query boom",
-    );
+    await expect(
+      createTransaction({ ...expense, savingsFundedAmount: 10 }),
+    ).rejects.toThrow("Unable to load committed savings: query boom");
   });
 
   it("treats a null committed-savings result as nothing committed", async () => {
@@ -1285,7 +1425,12 @@ describe("createTransaction — savings funding and financing", () => {
       qb({ error: null }, { onInsert: (rows) => (captured = rows as Row[]) }),
     ]);
     supabase.rpc.mockResolvedValue({ data: 50, error: null });
-    await createTransaction({ ...expense, installmentCount: 1, amount: 50, savingsFundedAmount: 50 });
+    await createTransaction({
+      ...expense,
+      installmentCount: 1,
+      amount: 50,
+      savingsFundedAmount: 50,
+    });
     expect(captured[0]).toMatchObject({ savings_funded_amount: 50 });
   });
 });
@@ -1294,14 +1439,23 @@ const PLAN_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 describe("getFinancingBreakdown", () => {
   const planRow = {
-    operation_type: "purchase", interest_system: "price", rate_input_mode: "rate",
-    rate: "2", rate_period: "monthly", principal: "1000", down_payment: "0", fees: "0",
-    installment_count: 1, savings_funded_amount: "0",
+    operation_type: "purchase",
+    interest_system: "price",
+    rate_input_mode: "rate",
+    rate: "2",
+    rate_period: "monthly",
+    principal: "1000",
+    down_payment: "0",
+    fees: "0",
+    installment_count: 1,
+    savings_funded_amount: "0",
   };
 
   it("rejects a non-UUID id", async () => {
     setup([]);
-    await expect(getFinancingBreakdown("nope")).rejects.toThrow("Financing plan is invalid.");
+    await expect(getFinancingBreakdown("nope")).rejects.toThrow(
+      "Financing plan is invalid.",
+    );
   });
 
   it("returns null for a plan the user does not own", async () => {
@@ -1313,17 +1467,35 @@ describe("getFinancingBreakdown", () => {
     setup([
       qb({ data: planRow, error: null }),
       qb({
-        data: [{ id: "r1", date: "2030-01-15", amount: "1020", kind: "expense", installment_number: 1, principal_portion: "1000", interest_portion: "20", savings_funded_amount: "0" }],
+        data: [
+          {
+            id: "r1",
+            date: "2030-01-15",
+            amount: "1020",
+            kind: "expense",
+            installment_number: 1,
+            principal_portion: "1000",
+            interest_portion: "20",
+            savings_funded_amount: "0",
+          },
+        ],
         error: null,
       }),
     ]);
     const result = await getFinancingBreakdown(PLAN_ID);
     expect(result?.plan.rate).toBe(2);
-    expect(result?.rows[0]).toMatchObject({ payment: 1020, principal: 1000, interest: 20 });
+    expect(result?.rows[0]).toMatchObject({
+      payment: 1020,
+      principal: 1000,
+      interest: 20,
+    });
   });
 
   it("maps null row data to an empty schedule", async () => {
-    setup([qb({ data: planRow, error: null }), qb({ data: null, error: null })]);
+    setup([
+      qb({ data: planRow, error: null }),
+      qb({ data: null, error: null }),
+    ]);
     const result = await getFinancingBreakdown(PLAN_ID);
     expect(result?.rows).toEqual([]);
   });
@@ -1332,32 +1504,70 @@ describe("getFinancingBreakdown", () => {
     setup([
       qb({ data: planRow, error: null }),
       qb({
-        data: [{ id: "r1", date: "2030-01-15", amount: "500", kind: "expense", installment_number: 1, principal_portion: null, interest_portion: null, savings_funded_amount: "0" }],
+        data: [
+          {
+            id: "r1",
+            date: "2030-01-15",
+            amount: "500",
+            kind: "expense",
+            installment_number: 1,
+            principal_portion: null,
+            interest_portion: null,
+            savings_funded_amount: "0",
+          },
+        ],
         error: null,
       }),
     ]);
     const result = await getFinancingBreakdown(PLAN_ID);
-    expect(result?.rows[0]).toMatchObject({ payment: 500, principal: 500, interest: 0 });
+    expect(result?.rows[0]).toMatchObject({
+      payment: 500,
+      principal: 500,
+      interest: 0,
+    });
   });
 
   it("propagates plan and rows errors", async () => {
     setup([qb({ data: null, error: { message: "p" } })]);
-    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow("Unable to load financing plan: p");
-    setup([qb({ data: planRow, error: null }), qb({ data: null, error: { message: "r" } })]);
-    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow("Unable to load financing rows: r");
+    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow(
+      "Unable to load financing plan: p",
+    );
+    setup([
+      qb({ data: planRow, error: null }),
+      qb({ data: null, error: { message: "r" } }),
+    ]);
+    await expect(getFinancingBreakdown(PLAN_ID)).rejects.toThrow(
+      "Unable to load financing rows: r",
+    );
   });
 });
 
 describe("listDebtOverview", () => {
   const planRow = {
-    id: PLAN_ID, operation_type: "purchase", interest_system: "price", rate_input_mode: "rate",
-    rate: "2", rate_period: "monthly", principal: "1000", down_payment: "0", fees: "0",
-    installment_count: 2, savings_funded_amount: "0",
+    id: PLAN_ID,
+    operation_type: "purchase",
+    interest_system: "price",
+    rate_input_mode: "rate",
+    rate: "2",
+    rate_period: "monthly",
+    principal: "1000",
+    down_payment: "0",
+    fees: "0",
+    installment_count: 2,
+    savings_funded_amount: "0",
   };
   const row = (number: number, date: string) => ({
-    id: `r${number}`, date, amount: "520", kind: "expense", installment_number: number,
-    principal_portion: "500", interest_portion: "20", savings_funded_amount: "0",
-    financing_plan_id: PLAN_ID, description: `Notebook (${number}/2)`, payment_method_id: PAYMENT_METHOD_ID,
+    id: `r${number}`,
+    date,
+    amount: "520",
+    kind: "expense",
+    installment_number: number,
+    principal_portion: "500",
+    interest_portion: "20",
+    savings_funded_amount: "0",
+    financing_plan_id: PLAN_ID,
+    description: `Notebook (${number}/2)`,
+    payment_method_id: PAYMENT_METHOD_ID,
   });
 
   it("groups rows by plan and names the debt after its first installment", async () => {
@@ -1367,23 +1577,42 @@ describe("listDebtOverview", () => {
     ]);
     const { active } = await listDebtOverview("2000-01");
     expect(active).toMatchObject([
-      { planId: PLAN_ID, description: "Notebook", paymentMethodId: PAYMENT_METHOD_ID, paidInstallments: 1 },
+      {
+        planId: PLAN_ID,
+        description: "Notebook",
+        paymentMethodId: PAYMENT_METHOD_ID,
+        paidInstallments: 1,
+      },
     ]);
   });
 
   it("falls back to the first row, or no rows at all", async () => {
     const onlyLater = { ...row(2, "2999-02-10") };
-    setup([qb({ data: [planRow], error: null }), qb({ data: [onlyLater], error: null })]);
-    expect((await listDebtOverview("2000-01")).active[0].description).toBe("Notebook");
+    setup([
+      qb({ data: [planRow], error: null }),
+      qb({ data: [onlyLater], error: null }),
+    ]);
+    expect((await listDebtOverview("2000-01")).active[0].description).toBe(
+      "Notebook",
+    );
 
-    setup([qb({ data: [planRow], error: null }), qb({ data: null, error: null })]);
-    expect((await listDebtOverview("2000-01")).settled[0]).toMatchObject({ description: "", paymentMethodId: null });
+    setup([
+      qb({ data: [planRow], error: null }),
+      qb({ data: null, error: null }),
+    ]);
+    expect((await listDebtOverview("2000-01")).settled[0]).toMatchObject({
+      description: "",
+      paymentMethodId: null,
+    });
   });
 
   it("treats an undecryptable description as empty", async () => {
     setup([
       qb({ data: [planRow], error: null }),
-      qb({ data: [{ ...row(1, "2999-01-10"), description: null }], error: null }),
+      qb({
+        data: [{ ...row(1, "2999-01-10"), description: null }],
+        error: null,
+      }),
     ]);
     expect((await listDebtOverview("2000-01")).active[0].description).toBe("");
   });
@@ -1401,16 +1630,26 @@ describe("listDebtOverview", () => {
 
   it("propagates plan and rows errors", async () => {
     setup([qb({ data: null, error: { message: "p" } })]);
-    await expect(listDebtOverview("2000-01")).rejects.toThrow("Unable to load financing plans: p");
-    setup([qb({ data: [planRow], error: null }), qb({ data: null, error: { message: "r" } })]);
-    await expect(listDebtOverview("2000-01")).rejects.toThrow("Unable to load financing rows: r");
+    await expect(listDebtOverview("2000-01")).rejects.toThrow(
+      "Unable to load financing plans: p",
+    );
+    setup([
+      qb({ data: [planRow], error: null }),
+      qb({ data: null, error: { message: "r" } }),
+    ]);
+    await expect(listDebtOverview("2000-01")).rejects.toThrow(
+      "Unable to load financing rows: r",
+    );
   });
 });
 
 describe("deleteInstallments — financed groups", () => {
   it("deletes the plan (cascading its rows) when scope is all", async () => {
     const planDelete = qb({ error: null });
-    const deleteSpy = vi.spyOn(planDelete as { delete: () => unknown }, "delete");
+    const deleteSpy = vi.spyOn(
+      planDelete as { delete: () => unknown },
+      "delete",
+    );
     const supabase = setup([
       qb({ data: { ...anchorRow, financing_plan_id: PLAN_ID }, error: null }),
       planDelete,
@@ -1422,12 +1661,15 @@ describe("deleteInstallments — financed groups", () => {
 
   it("propagates a plan delete error", async () => {
     setup([
-      qb({ data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID }, error: null }),
+      qb({
+        data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID },
+        error: null,
+      }),
       qb({ error: { message: "del boom" } }),
     ]);
-    await expect(deleteInstallments({ transactionId: TRANSACTION_ID, scope: "all" })).rejects.toThrow(
-      "Unable to delete financing plan: del boom",
-    );
+    await expect(
+      deleteInstallments({ transactionId: TRANSACTION_ID, scope: "all" }),
+    ).rejects.toThrow("Unable to delete financing plan: del boom");
   });
 });
 
@@ -1444,16 +1686,20 @@ describe("replaceTransaction", () => {
 
   function deleteQb(table: unknown[] = []) {
     const builder = qb({ error: null });
-    vi.spyOn(builder as { delete: () => unknown }, "delete").mockImplementation(() => {
-      table.push("deleted");
-      return builder;
-    });
+    vi.spyOn(builder as { delete: () => unknown }, "delete").mockImplementation(
+      () => {
+        table.push("deleted");
+        return builder;
+      },
+    );
     return builder;
   }
 
   it("rejects an invalid id", async () => {
     setup([]);
-    await expect(replaceTransaction("bad", input)).rejects.toThrow("Transaction is invalid.");
+    await expect(replaceTransaction("bad", input)).rejects.toThrow(
+      "Transaction is invalid.",
+    );
   });
 
   it("refuses plain installment groups", async () => {
@@ -1477,14 +1723,20 @@ describe("replaceTransaction", () => {
 
   it("releases the original row's savings for the new definition", async () => {
     const supabase = setup([
-      qb({ data: { ...nonInstallmentRow, savings_funded_amount: "500" }, error: null }),
+      qb({
+        data: { ...nonInstallmentRow, savings_funded_amount: "500" },
+        error: null,
+      }),
       qb({ data: [], error: null }),
       qb({ error: null }),
       deleteQb(),
     ]);
     supabase.rpc.mockResolvedValue({ data: 0, error: null });
     await expect(
-      replaceTransaction(TRANSACTION_ID, { ...input, savingsFundedAmount: 500 }),
+      replaceTransaction(TRANSACTION_ID, {
+        ...input,
+        savingsFundedAmount: 500,
+      }),
     ).resolves.toBeUndefined();
   });
 
@@ -1502,22 +1754,40 @@ describe("replaceTransaction", () => {
   it("replaces a whole financed operation, releasing its savings", async () => {
     const events: unknown[] = [];
     const supabase = setup([
-      qb({ data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID }, error: null }),
-      qb({ data: [{ savings_funded_amount: "300" }, { savings_funded_amount: 200 }], error: null }),
+      qb({
+        data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID },
+        error: null,
+      }),
+      qb({
+        data: [
+          { savings_funded_amount: "300" },
+          { savings_funded_amount: 200 },
+        ],
+        error: null,
+      }),
       qb({ data: [], error: null }),
       qb({ error: null }, { onInsert: () => events.push("inserted") }),
       deleteQb(events),
     ]);
     supabase.rpc.mockResolvedValue({ data: 0, error: null });
-    await replaceTransaction(TRANSACTION_ID, { ...input, savingsFundedAmount: 500 });
+    await replaceTransaction(TRANSACTION_ID, {
+      ...input,
+      savingsFundedAmount: 500,
+    });
     expect(events).toEqual(["inserted", "deleted"]);
     expect(supabase.from).toHaveBeenLastCalledWith("financing_plans");
   });
 
   it("refuses to replace a debt that has amortizations", async () => {
     setup([
-      qb({ data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID }, error: null }),
-      qb({ data: [{ savings_funded_amount: 0, is_amortization: true }], error: null }),
+      qb({
+        data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID },
+        error: null,
+      }),
+      qb({
+        data: [{ savings_funded_amount: 0, is_amortization: true }],
+        error: null,
+      }),
     ]);
     await expect(replaceTransaction(TRANSACTION_ID, input)).rejects.toThrow(
       "A debt with amortizations cannot be edited as a whole.",
@@ -1526,17 +1796,25 @@ describe("replaceTransaction", () => {
 
   it("treats a null plan-rows result as nothing released", async () => {
     setup([
-      qb({ data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID }, error: null }),
+      qb({
+        data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID },
+        error: null,
+      }),
       qb({ data: null, error: null }),
       qb({ error: null }),
       deleteQb(),
     ]);
-    await expect(replaceTransaction(TRANSACTION_ID, input)).resolves.toBeUndefined();
+    await expect(
+      replaceTransaction(TRANSACTION_ID, input),
+    ).resolves.toBeUndefined();
   });
 
   it("propagates a plan-rows error", async () => {
     setup([
-      qb({ data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID }, error: null }),
+      qb({
+        data: { ...nonInstallmentRow, financing_plan_id: PLAN_ID },
+        error: null,
+      }),
       qb({ data: null, error: { message: "rows" } }),
     ]);
     await expect(replaceTransaction(TRANSACTION_ID, input)).rejects.toThrow(
@@ -1547,18 +1825,42 @@ describe("replaceTransaction", () => {
 
 describe("amortizeDebt", () => {
   const planRow = {
-    operation_type: "purchase", interest_system: "price", rate_input_mode: "rate",
-    rate: "2", rate_period: "monthly", principal: "1000", down_payment: "0", fees: "0",
-    installment_count: 2, savings_funded_amount: "0",
+    operation_type: "purchase",
+    interest_system: "price",
+    rate_input_mode: "rate",
+    rate: "2",
+    rate_period: "monthly",
+    principal: "1000",
+    down_payment: "0",
+    fees: "0",
+    installment_count: 2,
+    savings_funded_amount: "0",
   };
   const future = (number: number, savings = "0") => ({
-    id: `f${number}`, date: `2999-0${number}-10`, amount: "520", kind: "expense", installment_number: number,
-    interest_portion: "20", is_amortization: false,
-    installment_group_id: PLAN_ID, installment_total: 2, principal_portion: "500",
-    savings_funded_amount: savings, category_id: CATEGORY_ID, payment_method_id: PAYMENT_METHOD_ID,
-    description: `Notebook (${number}/2)`, notes: `${number}/2`, goal_id: null as string | null,
+    id: `f${number}`,
+    date: `2999-0${number}-10`,
+    amount: "520",
+    kind: "expense",
+    installment_number: number,
+    interest_portion: "20",
+    is_amortization: false,
+    installment_group_id: PLAN_ID,
+    installment_total: 2,
+    principal_portion: "500",
+    savings_funded_amount: savings,
+    category_id: CATEGORY_ID,
+    payment_method_id: PAYMENT_METHOD_ID,
+    description: `Notebook (${number}/2)`,
+    notes: `${number}/2`,
+    goal_id: null as string | null,
   });
-  const input = { planId: PLAN_ID, amount: 400, source: "balance" as const, mode: "installment" as const, description: "Notebook (amortization)" };
+  const input = {
+    planId: PLAN_ID,
+    amount: 400,
+    source: "balance" as const,
+    mode: "installment" as const,
+    description: "Notebook (amortization)",
+  };
 
   it("sends the extra payment and smaller installments, replacing the old ones atomically", async () => {
     setup([
@@ -1571,24 +1873,55 @@ describe("amortizeDebt", () => {
     expect(batchCalls[0].deleteIds).toEqual(["f1", "f2"]);
     const inserted = batchCalls[0].rows;
     expect(inserted[0]).toMatchObject({
-      amount: 400, kind: "expense", is_amortization: true, principal_portion: 400, interest_portion: 0,
-      savings_funded_amount: 0, installment_number: null, installment_group_id: null,
-      financing_plan_id: PLAN_ID, category_id: CATEGORY_ID, payment_method_id: PAYMENT_METHOD_ID,
+      amount: 400,
+      kind: "expense",
+      is_amortization: true,
+      principal_portion: 400,
+      interest_portion: 0,
+      savings_funded_amount: 0,
+      installment_number: null,
+      installment_group_id: null,
+      financing_plan_id: PLAN_ID,
+      category_id: CATEGORY_ID,
+      payment_method_id: PAYMENT_METHOD_ID,
     });
     expect(inserted.slice(1)).toMatchObject([
-      { installment_number: 1, date: "2999-01-10", description: "Notebook (1/2)", interest_portion: 12 },
-      { installment_number: 2, date: "2999-02-10", description: "Notebook (2/2)" },
+      {
+        installment_number: 1,
+        date: "2999-01-10",
+        description: "Notebook (1/2)",
+        interest_portion: 12,
+      },
+      {
+        installment_number: 2,
+        date: "2999-02-10",
+        description: "Notebook (2/2)",
+      },
     ]);
-    expect(inserted.slice(1).reduce((sum, row) => sum + Number(row.principal_portion), 0)).toBeCloseTo(600, 2);
+    expect(
+      inserted
+        .slice(1)
+        .reduce((sum, row) => sum + Number(row.principal_portion), 0),
+    ).toBeCloseTo(600, 2);
   });
 
   it("keeps the goal link on the extra payment and the new installments", async () => {
     setup([
       qb({ data: planRow, error: null }),
-      qb({ data: [{ ...future(1), goal_id: GOAL_ID }, { ...future(2), goal_id: GOAL_ID }], error: null }),
+      qb({
+        data: [
+          { ...future(1), goal_id: GOAL_ID },
+          { ...future(2), goal_id: GOAL_ID },
+        ],
+        error: null,
+      }),
     ]);
     await amortizeDebt(input);
-    expect(batchCalls[0].rows.map((row) => row.goal_id)).toEqual([GOAL_ID, GOAL_ID, GOAL_ID]);
+    expect(batchCalls[0].rows.map((row) => row.goal_id)).toEqual([
+      GOAL_ID,
+      GOAL_ID,
+      GOAL_ID,
+    ]);
   });
 
   it("sends every row with the same columns, so a bulk insert never writes NULL flags", async () => {
@@ -1598,8 +1931,14 @@ describe("amortizeDebt", () => {
     ]);
     await amortizeDebt(input);
     const columns = Object.keys(batchCalls[0].rows[0]).sort();
-    batchCalls[0].rows.forEach((row) => expect(Object.keys(row).sort()).toEqual(columns));
-    expect(batchCalls[0].rows.map((row) => row.is_amortization)).toEqual([true, false, false]);
+    batchCalls[0].rows.forEach((row) =>
+      expect(Object.keys(row).sort()).toEqual(columns),
+    );
+    expect(batchCalls[0].rows.map((row) => row.is_amortization)).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 
   it("paying the whole principal leaves only the extra payment", async () => {
@@ -1620,7 +1959,9 @@ describe("amortizeDebt", () => {
     captureBatch(supabase, { savedTotal: 500 });
     await amortizeDebt({ ...input, source: "savings" });
     expect(batchCalls[0].rows[0].savings_funded_amount).toBe(400);
-    expect(Number(batchCalls[0].rows[1].savings_funded_amount)).toBeGreaterThan(0);
+    expect(Number(batchCalls[0].rows[1].savings_funded_amount)).toBeGreaterThan(
+      0,
+    );
     expect(batchCalls[0].rows[2].savings_funded_amount).toBe(0);
   });
 
@@ -1637,37 +1978,65 @@ describe("amortizeDebt", () => {
   });
 
   it("rejects an amount above the principal and a plan without installments left", async () => {
-    setup([qb({ data: planRow, error: null }), qb({ data: [future(1), future(2)], error: null })]);
-    await expect(amortizeDebt({ ...input, amount: 1001 })).rejects.toThrow("invalid_amortization");
-    setup([qb({ data: planRow, error: null }), qb({ data: null, error: null })]);
-    await expect(amortizeDebt(input)).rejects.toThrow("This debt has no installments left.");
+    setup([
+      qb({ data: planRow, error: null }),
+      qb({ data: [future(1), future(2)], error: null }),
+    ]);
+    await expect(amortizeDebt({ ...input, amount: 1001 })).rejects.toThrow(
+      "invalid_amortization",
+    );
+    setup([
+      qb({ data: planRow, error: null }),
+      qb({ data: null, error: null }),
+    ]);
+    await expect(amortizeDebt(input)).rejects.toThrow(
+      "This debt has no installments left.",
+    );
   });
 
   it("falls back to the amount when a row has no principal portion", async () => {
     setup([
       qb({ data: planRow, error: null }),
-      qb({ data: [{ ...future(1), principal_portion: null, amount: "500" }], error: null }),
+      qb({
+        data: [{ ...future(1), principal_portion: null, amount: "500" }],
+        error: null,
+      }),
     ]);
     await amortizeDebt({ ...input, amount: 100 });
     expect(batchCalls[0].rows).toHaveLength(2);
   });
 
   it("charges accrued interest on the extra payment", async () => {
-    const fifteenDaysAgo = new Date(Date.now() - 15 * 86_400_000).toISOString().slice(0, 10);
-    const past = { ...future(1), id: "p1", date: fifteenDaysAgo, principal_portion: "0", amount: "0" };
+    const fifteenDaysAgo = new Date(Date.now() - 15 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const past = {
+      ...future(1),
+      id: "p1",
+      date: fifteenDaysAgo,
+      principal_portion: "0",
+      amount: "0",
+    };
     setup([
       qb({ data: planRow, error: null }),
       qb({ data: [past, future(2)], error: null }),
     ]);
     await amortizeDebt({ ...input, amount: 100 });
     expect(Number(batchCalls[0].rows[0].interest_portion)).toBeGreaterThan(0);
-    expect(Number(batchCalls[0].rows[0].principal_portion) + Number(batchCalls[0].rows[0].interest_portion)).toBeCloseTo(100, 2);
+    expect(
+      Number(batchCalls[0].rows[0].principal_portion) +
+        Number(batchCalls[0].rows[0].interest_portion),
+    ).toBeCloseTo(100, 2);
     expect(batchCalls[0].rows).toHaveLength(2);
   });
 
   it("shortens the term, dropping the last installments", async () => {
     const rows = [1, 2, 3, 4].map((n) => ({
-      ...future(n), amount: "270", principal_portion: "250", installment_total: 4, date: `2999-0${n}-10`,
+      ...future(n),
+      amount: "270",
+      principal_portion: "250",
+      installment_total: 4,
+      date: `2999-0${n}-10`,
     }));
     setup([
       qb({ data: planRow, error: null }),
@@ -1688,13 +2057,24 @@ describe("amortizeDebt", () => {
   });
 
   it("validates the plan id and reports load, insert and delete errors", async () => {
-    await expect(amortizeDebt({ ...input, planId: "bad" })).rejects.toThrow("Financing plan is invalid.");
+    await expect(amortizeDebt({ ...input, planId: "bad" })).rejects.toThrow(
+      "Financing plan is invalid.",
+    );
     setup([qb({ data: null, error: { message: "p" } })]);
-    await expect(amortizeDebt(input)).rejects.toThrow("Unable to load financing plan: p");
+    await expect(amortizeDebt(input)).rejects.toThrow(
+      "Unable to load financing plan: p",
+    );
     setup([qb({ data: null, error: null })]);
-    await expect(amortizeDebt(input)).rejects.toThrow("Financing plan not found.");
-    setup([qb({ data: planRow, error: null }), qb({ data: null, error: { message: "r" } })]);
-    await expect(amortizeDebt(input)).rejects.toThrow("Unable to load financing rows: r");
+    await expect(amortizeDebt(input)).rejects.toThrow(
+      "Financing plan not found.",
+    );
+    setup([
+      qb({ data: planRow, error: null }),
+      qb({ data: null, error: { message: "r" } }),
+    ]);
+    await expect(amortizeDebt(input)).rejects.toThrow(
+      "Unable to load financing rows: r",
+    );
     captureBatch(
       setup([
         qb({ data: planRow, error: null }),
@@ -1702,7 +2082,9 @@ describe("amortizeDebt", () => {
       ]),
       { error: { message: "ins" } },
     );
-    await expect(amortizeDebt(input)).rejects.toThrow("Unable to save amortization: ins");
+    await expect(amortizeDebt(input)).rejects.toThrow(
+      "Unable to save amortization: ins",
+    );
   });
 
   it("reports a failed atomic replace without touching anything else", async () => {
@@ -1711,6 +2093,8 @@ describe("amortizeDebt", () => {
       qb({ data: [future(1), future(2)], error: null }),
     ]);
     captureBatch(supabase, { error: { message: "del" } });
-    await expect(amortizeDebt(input)).rejects.toThrow("Unable to save amortization: del");
+    await expect(amortizeDebt(input)).rejects.toThrow(
+      "Unable to save amortization: del",
+    );
   });
 });

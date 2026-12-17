@@ -24,7 +24,10 @@ export default defineConfig({
     {
       name: "chromium",
       testIgnore: /(landing|auth)\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/user.json" },
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: "e2e/.auth/user.json",
+      },
       dependencies: ["setup"],
     },
     {

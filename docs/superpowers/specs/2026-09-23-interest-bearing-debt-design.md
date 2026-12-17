@@ -45,21 +45,21 @@ Out of scope (follow-up branches, recorded in the architecture doc):
 
 New table `public.financing_plans`:
 
-| column | type | notes |
-|---|---|---|
-| `id` | uuid pk | equals the `installment_group_id` of its rows |
-| `user_id` | uuid not null | default `auth.uid()`, fk `auth.users` on delete cascade |
-| `operation_type` | text not null | `check in ('purchase','loan')` |
-| `interest_system` | text not null | `check in ('simple','price','sac')` |
-| `rate_input_mode` | text not null | `check in ('rate','installment')` |
-| `rate` | numeric not null | as entered (percent), `check (rate >= 0 and rate <= 1000)`; for `installment` mode, the solved monthly rate |
-| `rate_period` | text not null | `check in ('monthly','annual')` |
-| `principal` | numeric not null | `check (principal > 0)` |
-| `down_payment` | numeric not null default 0 | `check (down_payment >= 0 and down_payment < principal)` |
-| `fees` | numeric not null default 0 | `check (fees >= 0)` |
-| `installment_count` | int not null | `check (installment_count between 1 and 120)` |
-| `savings_funded_amount` | numeric not null default 0 | `check (savings_funded_amount >= 0)` |
-| `created_at` | timestamptz not null default now() | |
+| column                  | type                               | notes                                                                                                       |
+| ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `id`                    | uuid pk                            | equals the `installment_group_id` of its rows                                                               |
+| `user_id`               | uuid not null                      | default `auth.uid()`, fk `auth.users` on delete cascade                                                     |
+| `operation_type`        | text not null                      | `check in ('purchase','loan')`                                                                              |
+| `interest_system`       | text not null                      | `check in ('simple','price','sac')`                                                                         |
+| `rate_input_mode`       | text not null                      | `check in ('rate','installment')`                                                                           |
+| `rate`                  | numeric not null                   | as entered (percent), `check (rate >= 0 and rate <= 1000)`; for `installment` mode, the solved monthly rate |
+| `rate_period`           | text not null                      | `check in ('monthly','annual')`                                                                             |
+| `principal`             | numeric not null                   | `check (principal > 0)`                                                                                     |
+| `down_payment`          | numeric not null default 0         | `check (down_payment >= 0 and down_payment < principal)`                                                    |
+| `fees`                  | numeric not null default 0         | `check (fees >= 0)`                                                                                         |
+| `installment_count`     | int not null                       | `check (installment_count between 1 and 120)`                                                               |
+| `savings_funded_amount` | numeric not null default 0         | `check (savings_funded_amount >= 0)`                                                                        |
+| `created_at`            | timestamptz not null default now() |                                                                                                             |
 
 RLS is enabled with `select`, `insert` and `delete` policies
 `using/with check (user_id = (select auth.uid()))`, the same pattern as the
@@ -247,9 +247,9 @@ The function returns `null` when no plan belongs to the user.
 - **"Opções avançadas"**: a `Switch` (the slide toggle) controlling a
   `Collapsible`, closed by default. The simple form is unchanged when it is
   off.
-  - **Pagar com**: `ToggleGroup` with *Saldo disponível* / *Total guardado*
-    / *Dividir*. *Dividir* shows an amount input for the part taken from
-    savings, and displays the remainder from balance. *Total guardado*
+  - **Pagar com**: `ToggleGroup` with _Saldo disponível_ / _Total guardado_
+    / _Dividir_. _Dividir_ shows an amount input for the part taken from
+    savings, and displays the remainder from balance. _Total guardado_
     shows the current saved total.
   - **Com juros / financiamento**: a `Switch` revealing:
     - operation (compra/financiamento, empréstimo);

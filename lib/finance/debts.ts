@@ -72,7 +72,9 @@ function toDebtItem(input: DebtPlanInput, today: string) {
 
   return {
     item,
-    interestPaid: toCents(breakdown.totals.interest - breakdown.outstanding.interest),
+    interestPaid: toCents(
+      breakdown.totals.interest - breakdown.outstanding.interest,
+    ),
     sortKey: next?.date ?? "",
   };
 }

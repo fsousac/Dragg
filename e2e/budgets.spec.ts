@@ -13,16 +13,12 @@ test("configures a category budget and sees it reflected on the Budgets page", a
   await dialog.locator("#category-limit").pressSequentially("30000");
   await dialog.getByRole("button", { name: "Create category" }).click();
 
-  await expect(
-    page.getByText("Category created successfully."),
-  ).toBeVisible();
+  await expect(page.getByText("Category created successfully.")).toBeVisible();
   await expect(page.getByText(categoryName, { exact: true })).toBeVisible();
 
   await page.goto("/budgets");
 
-  await expect(
-    page.getByRole("heading", { name: "Budgets" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Budgets" })).toBeVisible();
   await expect(page.getByText("Category Budgets")).toBeVisible();
   await expect(page.getByText(categoryName, { exact: true })).toBeVisible();
 });

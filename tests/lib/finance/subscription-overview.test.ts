@@ -30,7 +30,11 @@ describe("buildSubscriptionOverview", () => {
     const overview = buildSubscriptionOverview(
       [
         subscriptionTransaction({ id: "past", date: "2026-05-10", amount: 30 }),
-        subscriptionTransaction({ id: "future", date: "2026-06-10", amount: 45 }),
+        subscriptionTransaction({
+          id: "future",
+          date: "2026-06-10",
+          amount: 45,
+        }),
       ],
       today,
     );
@@ -44,8 +48,16 @@ describe("buildSubscriptionOverview", () => {
     const today = "2026-06-01";
     const overview = buildSubscriptionOverview(
       [
-        subscriptionTransaction({ id: "older", date: "2026-04-10", amount: 30 }),
-        subscriptionTransaction({ id: "newer", date: "2026-05-10", amount: 45 }),
+        subscriptionTransaction({
+          id: "older",
+          date: "2026-04-10",
+          amount: 30,
+        }),
+        subscriptionTransaction({
+          id: "newer",
+          date: "2026-05-10",
+          amount: 45,
+        }),
       ],
       today,
     );
@@ -93,8 +105,16 @@ describe("buildSubscriptionOverview", () => {
     const today = "2026-06-01";
     const overview = buildSubscriptionOverview(
       [
-        subscriptionTransaction({ id: "soonest", date: "2026-06-05", amount: 50 }),
-        subscriptionTransaction({ id: "later", date: "2026-07-05", amount: 99 }),
+        subscriptionTransaction({
+          id: "soonest",
+          date: "2026-06-05",
+          amount: 50,
+        }),
+        subscriptionTransaction({
+          id: "later",
+          date: "2026-07-05",
+          amount: 99,
+        }),
       ],
       today,
     );
@@ -128,8 +148,14 @@ describe("getSubscriptionMatchKey", () => {
   });
 
   it("is stable across items built from different occurrence ids", () => {
-    const a = subscriptionTransaction({ id: "occurrence-a", date: "2026-05-10" });
-    const b = subscriptionTransaction({ id: "occurrence-b", date: "2026-06-10" });
+    const a = subscriptionTransaction({
+      id: "occurrence-a",
+      date: "2026-05-10",
+    });
+    const b = subscriptionTransaction({
+      id: "occurrence-b",
+      date: "2026-06-10",
+    });
 
     expect(
       getSubscriptionMatchKey({

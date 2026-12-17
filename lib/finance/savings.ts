@@ -57,9 +57,8 @@ export function calculateTotalSaved({
   const earliestMonth = validTransactions
     .map(getTransactionMonth)
     .sort((a, b) => a.localeCompare(b))[0];
-  const closedMonths = (earliestMonth
-    ? getMonthRange(earliestMonth, selectedMonth)
-    : []
+  const closedMonths = (
+    earliestMonth ? getMonthRange(earliestMonth, selectedMonth) : []
   ).map((month) => calculateClosedMonth(month, validTransactions));
   const selectedMonthBalanceBeforeSavings = calculateMonthBalanceBeforeSavings(
     selectedMonth,
@@ -93,9 +92,7 @@ function calculateClosedMonth(
   const balanceBeforeSavings = toMoneyValue(income - expenses);
   const finalBalance = toMoneyValue(balanceBeforeSavings - savings);
   const contributedLeftover =
-    balanceBeforeSavings < 0
-      ? balanceBeforeSavings
-      : Math.max(finalBalance, 0);
+    balanceBeforeSavings < 0 ? balanceBeforeSavings : Math.max(finalBalance, 0);
 
   return {
     contributedLeftover,

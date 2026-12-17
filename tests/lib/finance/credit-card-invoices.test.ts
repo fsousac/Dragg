@@ -103,9 +103,9 @@ describe("credit card invoices", () => {
     });
     expect(
       invoices[0].invoice.purchases.map((purchase) => purchase.id),
-    ).toEqual(["included-1", "included-2"]);
-    expect(invoices[0].invoice.purchases[1].installmentLabel).toBe("2/3");
-    expect([...purchaseIds]).toEqual(["included-1", "included-2"]);
+    ).toEqual(["included-2", "included-1"]);
+    expect(invoices[0].invoice.purchases[0].installmentLabel).toBe("2/3");
+    expect([...purchaseIds]).toEqual(["included-2", "included-1"]);
   });
 
   it("uses due day as a safe closing-day fallback", () => {
@@ -200,6 +200,26 @@ describe("credit card invoices", () => {
     });
 
     expect(invoices[0].invoice.purchases[0].installmentLabel).toBe("1/2");
+  });
+
+  it("orders purchases newest first with a deterministic id tie-break", () => {
+    const { invoices } = createCreditCardInvoiceTransactions({
+      month: "2026-05",
+      paymentMethods: [
+        { closingDay: 7, dueDay: 14, id: "card-1", labelKey: "Card" },
+      ],
+      transactions: [
+        makeTransaction({ amount: -1, date: "2026-04-10", id: "b" }),
+        makeTransaction({ amount: -1, date: "2026-04-20", id: "new" }),
+        makeTransaction({ amount: -1, date: "2026-04-10", id: "a" }),
+      ],
+    });
+
+    expect(invoices[0].invoice.purchases.map((p) => p.id)).toEqual([
+      "new",
+      "a",
+      "b",
+    ]);
   });
 
   it("can preserve purchases when adding invoice rows for transaction history", () => {

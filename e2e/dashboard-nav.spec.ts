@@ -12,9 +12,18 @@ test.describe("dashboard", () => {
     await expect(page.getByText("Current Balance")).toBeVisible();
   });
 
-  test("navigates through every sidebar section", async ({ page, isMobile }) => {
+  test("navigates through every sidebar section", async ({
+    page,
+    isMobile,
+  }) => {
     // Mobile keeps these behind the bottom bar's "More" menu.
-    const inMoreMenu = new Set(["Debts", "Categories", "Reports", "Goals", "Settings"]);
+    const inMoreMenu = new Set([
+      "Debts",
+      "Categories",
+      "Reports",
+      "Goals",
+      "Settings",
+    ]);
     const sections: Array<[name: string, path: string]> = [
       ["Transactions", "/transactions"],
       ["Categories", "/categories"],

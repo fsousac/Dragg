@@ -671,7 +671,10 @@ function PasswordFormSection({
   errors,
   isLoading,
   isSignUpMode,
-}: Pick<AuthFormBodyProps, "fields" | "errors" | "isLoading" | "isSignUpMode">) {
+}: Pick<
+  AuthFormBodyProps,
+  "fields" | "errors" | "isLoading" | "isSignUpMode"
+>) {
   return (
     <PasswordSection
       acceptedTerms={fields.acceptedTerms}
@@ -701,7 +704,11 @@ function AuthFormBody({
   return (
     <form className="space-y-4" onSubmit={onSubmit}>
       {isSignUpMode ? (
-        <NameFieldsSection fields={fields} errors={errors} isLoading={isLoading} />
+        <NameFieldsSection
+          fields={fields}
+          errors={errors}
+          isLoading={isLoading}
+        />
       ) : null}
 
       <EmailField
