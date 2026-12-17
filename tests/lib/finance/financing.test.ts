@@ -184,6 +184,16 @@ describe("buildFinancingSchedule", () => {
 });
 
 describe("solveImpliedMonthlyRate", () => {
+  it("rejects an installment count outside 1-120", () => {
+    expect(() => solveImpliedMonthlyRate(1000, 10, 121)).toThrow(
+      "invalid_count",
+    );
+    expect(() => solveImpliedMonthlyRate(1000, 10, 0)).toThrow("invalid_count");
+    expect(() => solveImpliedMonthlyRate(1000, 10, 1.5)).toThrow(
+      "invalid_count",
+    );
+  });
+
   it("round-trips rate → PMT → rate", () => {
     expect(solveImpliedMonthlyRate(1000, 94.56, 12)).toBeCloseTo(0.02, 5);
   });

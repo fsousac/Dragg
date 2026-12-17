@@ -114,6 +114,11 @@ export function solveImpliedMonthlyRate(
   installment: number,
   count: number,
 ) {
+  // Bounds the array below; callers already validate, CodeQL cannot see that.
+  if (!Number.isInteger(count) || count < 1 || count > 120) {
+    throw new FinancingError("invalid_count");
+  }
+
   const total = installment * count;
 
   if (total < financed - CENT_TOLERANCE) {
