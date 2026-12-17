@@ -51,6 +51,8 @@ export type CreditCardInvoiceDetails = {
   dueDate: string;
   paidAmount: number;
   paymentMethodKey: string;
+  // Advance payments made against this invoice, shown as credits.
+  payments: CreditCardInvoicePurchase[];
   purchases: CreditCardInvoicePurchase[];
   totalAmount: number;
   startsAt: string;

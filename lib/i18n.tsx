@@ -521,6 +521,7 @@ const messages = {
     "payments.invoiceAdvanceAmountTooHigh":
       "The advance cannot be higher than the remaining invoice amount.",
     "payments.invoiceAdvanceConfirm": "Confirm advance",
+    "payments.invoiceMarkPaid": "Mark as paid",
     "payments.invoiceAdvanceDescription":
       "Create a transaction that pays part of this invoice now.",
     "payments.invoiceAdvanceError": "Failed to record invoice advance.",
@@ -1300,6 +1301,7 @@ const messages = {
     "payments.invoiceAdvanceAmountTooHigh":
       "O adiantamento não pode ser maior que o saldo restante da fatura.",
     "payments.invoiceAdvanceConfirm": "Confirmar adiantamento",
+    "payments.invoiceMarkPaid": "Marcar como paga",
     "payments.invoiceAdvanceDescription":
       "Cria uma transação para pagar parte desta fatura agora.",
     "payments.invoiceAdvanceError":

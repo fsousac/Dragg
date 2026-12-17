@@ -325,6 +325,31 @@ describe("installment helpers", () => {
     });
   });
 
+  it("uses getMonth instead of the date month when given", () => {
+    const selected = installment({
+      date: "2026-05-10",
+      id: "installment-1",
+      installmentNumber: 1,
+      installmentTotal: 2,
+    });
+    const next = installment({
+      date: "2026-05-20",
+      id: "installment-2",
+      installmentNumber: 2,
+      installmentTotal: 2,
+    });
+    const available = selectInstallmentsForPrepayment({
+      currentMonth: "2026-05",
+      getMonth: () => "2026-06",
+      selectedTransaction: selected,
+      transactions: [selected, next],
+    });
+
+    expect(available.map((transaction) => transaction.id)).toEqual([
+      "installment-2",
+    ]);
+  });
+
   it("limits prepayment to the earliest N remaining installments when count is given", () => {
     const selected = installment({
       date: "2026-05-10",

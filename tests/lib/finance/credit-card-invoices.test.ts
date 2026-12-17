@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   createCreditCardInvoiceTransactions,
   getCreditCardInvoiceCycle,
+  getInstallmentAdvanceTarget,
   getInvoiceAdvancePaymentNote,
+  getInvoiceMonthForDate,
   withCreditCardInvoiceTransactions,
 } from "@/lib/finance/credit-card-invoices";
 import { type Transaction } from "@/lib/data";
@@ -413,5 +415,88 @@ describe("credit card invoices", () => {
     expect(transactions.map((transaction) => transaction.id)).toEqual([
       "advance-payment",
     ]);
+  });
+});
+
+describe("getInvoiceMonthForDate", () => {
+  it("falls back to the date month when no cycle holds the date", () => {
+    expect(
+      getInvoiceMonthForDate({ closingDay: 7, dueDay: 14, date: "bad-date" }),
+    ).toBe("bad-dat");
+  });
+
+  // Closing 7, due 14: the May invoice takes purchases from Apr 7 to May 6.
+  it.each([
+    ["2026-05-06", "2026-05"],
+    ["2026-05-07", "2026-06"],
+    ["2026-05-20", "2026-06"],
+    ["2026-04-07", "2026-05"],
+  ])("puts %s in the %s invoice", (date, month) => {
+    expect(getInvoiceMonthForDate({ closingDay: 7, dueDay: 14, date })).toBe(
+      month,
+    );
+  });
+
+  it("handles a closing day after the due day", () => {
+    // Closing 25, due 5: the invoice is the one whose cycle holds the date.
+    expect(
+      getInvoiceMonthForDate({ closingDay: 25, dueDay: 5, date: "2026-05-26" }),
+    ).toBe(
+      ["2026-06", "2026-07"].find((month) => {
+        const cycle = getCreditCardInvoiceCycle({
+          closingDay: 25,
+          dueDay: 5,
+          month,
+        });
+        return (
+          "2026-05-26" >= cycle.startsAt && "2026-05-26" <= cycle.closingDate
+        );
+      }),
+    );
+  });
+});
+
+describe("getInstallmentAdvanceTarget", () => {
+  const card = {
+    paymentMethodClosingDay: 7,
+    paymentMethodDueDay: 14,
+    paymentMethodType: "credit" as const,
+  };
+
+  it("moves a card advance past a closed invoice into the open one", () => {
+    // May 20: the May invoice closed on May 6, June is still open.
+    const target = getInstallmentAdvanceTarget({
+      targetMonth: "2026-05",
+      today: "2026-05-20",
+      transaction: card,
+    });
+
+    expect(target.targetMonth).toBe("2026-06");
+    expect(target.getMonth?.({ date: "2026-06-10" })).toBe("2026-07");
+    expect(target.getMonth?.({ date: null })).toBe("");
+  });
+
+  it("keeps a later target month", () => {
+    expect(
+      getInstallmentAdvanceTarget({
+        targetMonth: "2026-08",
+        today: "2026-05-20",
+        transaction: card,
+      }).targetMonth,
+    ).toBe("2026-08");
+  });
+
+  it("leaves non-card installments on the calendar month", () => {
+    const target = getInstallmentAdvanceTarget({
+      targetMonth: "2026-05",
+      today: "2026-05-20",
+      transaction: {
+        paymentMethodClosingDay: null,
+        paymentMethodDueDay: null,
+        paymentMethodType: "debit",
+      },
+    });
+
+    expect(target).toEqual({ targetMonth: "2026-05", getMonth: undefined });
   });
 });

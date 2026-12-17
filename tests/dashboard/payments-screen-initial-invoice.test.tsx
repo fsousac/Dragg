@@ -52,7 +52,10 @@ const invoice: PaymentInvoiceItem = {
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
-function renderScreen(initialInvoiceId?: string) {
+function renderScreen(
+  initialInvoiceId?: string,
+  invoiceOverrides: Partial<PaymentInvoiceItem> = {},
+) {
   const action = vi.fn().mockResolvedValue(undefined);
   const createInvoiceAdvancePaymentAction = vi
     .fn()
@@ -71,7 +74,7 @@ function renderScreen(initialInvoiceId?: string) {
       paymentsDueData={{
         bills: [],
         currentInvoices: [],
-        invoices: [invoice],
+        invoices: [{ ...invoice, ...invoiceOverrides }],
         subscriptions: [],
         summary: {
           nextDueDate: invoice.dueDate,
@@ -155,5 +158,32 @@ describe("PaymentsScreen initialInvoiceId", () => {
     );
 
     expect(createInvoiceAdvancePaymentAction).not.toHaveBeenCalled();
+  });
+
+  it("marks a closed invoice as paid with the remaining amount", async () => {
+    const user = userEvent.setup();
+    const { createInvoiceAdvancePaymentAction } = renderScreen("tx-invoice", {
+      isOpen: false,
+    });
+
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "payments.invoiceMarkPaid",
+      }),
+    );
+
+    expect(createInvoiceAdvancePaymentAction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 300, invoiceId: "tx-invoice" }),
+    );
+  });
+
+  it("does not offer mark as paid on the open invoice", () => {
+    renderScreen("tx-invoice", { isOpen: true });
+
+    expect(
+      within(screen.getByRole("dialog")).queryByRole("button", {
+        name: "payments.invoiceMarkPaid",
+      }),
+    ).toBeNull();
   });
 });
