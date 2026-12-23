@@ -1142,7 +1142,16 @@ describe("getFundingContext", () => {
           error: null,
         },
         // Funded slices dated after this month are already committed.
-        { data: [{ savings_funded_amount: "900" }], error: null },
+        {
+          data: [
+            {
+              date: "2999-01-10",
+              payment_methods: null,
+              savings_funded_amount: "900",
+            },
+          ],
+          error: null,
+        },
       ],
     });
     supabase.rpc.mockResolvedValue({ data: 5000, error: null });

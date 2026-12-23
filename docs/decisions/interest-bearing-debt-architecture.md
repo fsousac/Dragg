@@ -49,7 +49,7 @@ The first installment falls on the purchase date, the same as today's plain inst
 Any expense, financed or not, can be paid fully or partly from the **saved total**:
 
 - The split is stored per row in `transactions.savings_funded_amount`, consumed from the earliest rows first.
-- That part reduces the saved total, not the month's available balance. `calculate_total_saved`, `lib/finance/savings.ts`, and the dashboard's `currentBalance` all subtract it.
+- That part reduces the saved total, not the month's available balance. `calculate_total_saved` and the dashboard's `currentBalance` both account for it.
 - The server rejects savings funding above what is still available (the current saved total minus funded slices already allocated to later months), on non-expense transactions, and on savings-group categories.
 - Editing a row keeps it consistent: the funded part is clamped to the new amount and dropped when the row stops being an expense. A financed row cannot change its amount or kind (see `private.normalize_transaction_update`).
 - When the balance-funded part leaves the month negative, the existing automatic deficit coverage (migration 004) still applies.

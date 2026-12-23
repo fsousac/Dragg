@@ -85,10 +85,16 @@ describe("runBackfill", () => {
         },
       ],
       [
-        { id: "t1", description: "Mercado", notes: "nota livre" },
+        {
+          id: "t1",
+          description: "Mercado",
+          is_subscription_paused: false,
+          notes: "nota livre",
+        },
         {
           id: "t2",
           description: encryptDescription("Netflix"),
+          is_subscription_paused: false,
           notes: null,
         },
       ],
@@ -106,7 +112,12 @@ describe("runBackfill", () => {
   it("is idempotent: a second run over the already-backfilled data updates nothing", async () => {
     const profiles = [{ id: "p1", name: "Ana", email: "ana@example.com" }];
     const transactions = [
-      { id: "t1", description: "Mercado", notes: "nota livre" },
+      {
+        id: "t1",
+        description: "Mercado",
+        is_subscription_paused: false,
+        notes: "nota livre",
+      },
     ];
     const supabase = makeSupabase(profiles, transactions);
 
@@ -114,6 +125,72 @@ describe("runBackfill", () => {
     const secondRun = await runBackfill(supabase as never);
 
     expect(secondRun).toEqual({ profilesUpdated: 0, transactionsUpdated: 0 });
+  });
+
+  it("flags subscriptions paused before the column existed, once", async () => {
+    const encrypted = (id: string, notes: string) => ({
+      id,
+      description: encryptDescription("Gym"),
+      is_subscription_paused: false,
+      notes: encryptField(notes),
+    });
+    const supabase = makeSupabase(
+      [],
+      [
+        encrypted("t1", "subscription paused 1/12"),
+        encrypted("t2", "subscription 1/12"),
+      ],
+    );
+
+    await runBackfill(supabase as never);
+    const secondRun = await runBackfill(supabase as never);
+
+    expect(supabase.transactionsTable.updates).toEqual([
+      { id: "t1", patch: { is_subscription_paused: true } },
+    ]);
+    expect(secondRun.transactionsUpdated).toBe(0);
+  });
+
+  it("clears a stale flag on a subscription that is active again", async () => {
+    const supabase = makeSupabase(
+      [],
+      [
+        {
+          id: "t1",
+          description: encryptDescription("Gym"),
+          is_subscription_paused: true,
+          notes: encryptField("subscription 1/12"),
+        },
+      ],
+    );
+
+    await runBackfill(supabase as never);
+
+    expect(supabase.transactionsTable.updates).toEqual([
+      { id: "t1", patch: { is_subscription_paused: false } },
+    ]);
+  });
+
+  it("stops before writing when the key does not match the stored data", async () => {
+    // Shape of a real value (IV + tag + ciphertext) made with another key.
+    const foreign = randomBytes(40).toString("base64");
+    const supabase = makeSupabase(
+      [{ id: "p1", name: foreign, email: foreign }],
+      [
+        {
+          id: "t1",
+          description: foreign,
+          is_subscription_paused: false,
+          notes: foreign,
+        },
+      ],
+    );
+
+    await expect(runBackfill(supabase as never)).rejects.toThrow(
+      "FIELD_ENCRYPTION_KEY does not match",
+    );
+    expect(supabase.profilesTable.updates).toEqual([]);
+    expect(supabase.transactionsTable.updates).toEqual([]);
   });
 
   it("returns zero updates when there is nothing to backfill", async () => {

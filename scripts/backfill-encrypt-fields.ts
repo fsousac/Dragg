@@ -1,10 +1,12 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import {
+  decryptField,
   encryptDescription,
   encryptField,
   isAlreadyEncrypted,
 } from "../lib/crypto/field-encryption";
+import { isPausedSubscriptionNote } from "../lib/finance/subscriptions";
 
 const BATCH_SIZE = 500;
 
@@ -26,6 +28,7 @@ type ProfileRow = { id: string; name: string | null; email: string | null };
 type TransactionRow = {
   id: string;
   description: string;
+  is_subscription_paused: boolean;
   notes: string | null;
 };
 
@@ -101,9 +104,21 @@ async function backfillTable<Row extends { id: string }>(
   return updated;
 }
 
+// A value shaped like ciphertext (IV + auth tag + data, base64) that does not
+// decrypt was written with another key; encrypting it again would destroy it.
+function needsEncryption(stored: string): boolean {
+  if (isAlreadyEncrypted(stored)) return false;
+
+  const bytes = Buffer.from(stored, "base64");
+  if (bytes.length > 28 && bytes.toString("base64") === stored) {
+    throw new Error("FIELD_ENCRYPTION_KEY does not match the stored data.");
+  }
+  return true;
+}
+
 function resolveProfilePatch(row: ProfileRow) {
-  const needsName = row.name !== null && !isAlreadyEncrypted(row.name);
-  const needsEmail = row.email !== null && !isAlreadyEncrypted(row.email);
+  const needsName = row.name !== null && needsEncryption(row.name);
+  const needsEmail = row.email !== null && needsEncryption(row.email);
 
   if (!needsName && !needsEmail) return null;
 
@@ -114,16 +129,22 @@ function resolveProfilePatch(row: ProfileRow) {
 }
 
 function resolveTransactionPatch(row: TransactionRow) {
-  const needsDescription = !isAlreadyEncrypted(row.description);
-  const needsNotes = row.notes !== null && !isAlreadyEncrypted(row.notes);
+  const needsDescription = needsEncryption(row.description);
+  const needsNotes = row.notes !== null && needsEncryption(row.notes);
 
-  if (!needsDescription && !needsNotes) return null;
+  // The encrypted marker is the source of truth: this flags subscriptions
+  // paused before migration 015 and clears flags left stale by a rollback.
+  const isPaused = isPausedSubscriptionNote(decryptField(row.notes));
+  const needsPausedFlag = isPaused !== row.is_subscription_paused;
+
+  if (!needsDescription && !needsNotes && !needsPausedFlag) return null;
 
   return {
     ...(needsDescription
       ? { description: encryptDescription(row.description) }
       : {}),
     ...(needsNotes ? { notes: encryptField(row.notes) } : {}),
+    ...(needsPausedFlag ? { is_subscription_paused: isPaused } : {}),
   };
 }
 
@@ -135,7 +156,7 @@ export async function runBackfill(supabase: SupabaseClient) {
   });
   const transactionsUpdated = await backfillTable<TransactionRow>(supabase, {
     table: "transactions",
-    columns: "id, description, notes",
+    columns: "id, description, notes, is_subscription_paused",
     resolvePatch: resolveTransactionPatch,
   });
 

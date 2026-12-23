@@ -61,6 +61,7 @@ import {
 } from "@/lib/finance/installments";
 import {
   buildSubscriptionOverview,
+  isPausedSubscriptionNote,
   selectSubscriptionOccurrencesForDeletion,
   shouldShowSubscriptionOccurrenceInTransactionHistory,
   type SubscriptionOverviewItem,
@@ -929,7 +930,16 @@ function getMonthOffsetValue(month: string, offset: number) {
   return toMonthValue(new Date(year, monthNumber - 1 + offset, 1));
 }
 
-function getFinancialMonth(transaction: Transaction) {
+// calculate_total_saved (supabase/migrations) applies the same rule in SQL.
+function getFinancialMonth(
+  transaction: Pick<
+    Transaction,
+    | "date"
+    | "paymentMethodClosingDay"
+    | "paymentMethodDueDay"
+    | "paymentMethodType"
+  >,
+) {
   if (
     transaction.paymentMethodType !== "credit" ||
     (!transaction.paymentMethodClosingDay && !transaction.paymentMethodDueDay)
@@ -1029,13 +1039,17 @@ function resolveInstallmentTotal(row: TransactionRow) {
   return row.installment_total == null ? null : Number(row.installment_total);
 }
 
-function resolveTransactionPaymentMethodClosingDay(row: TransactionRow) {
+type PaymentMethodDaysRow = {
+  payment_methods?: Pick<PaymentMethodRow, "closing_day" | "due_day"> | null;
+};
+
+function resolveTransactionPaymentMethodClosingDay(row: PaymentMethodDaysRow) {
   return row.payment_methods?.closing_day == null
     ? null
     : Number(row.payment_methods.closing_day);
 }
 
-function resolveTransactionPaymentMethodDueDay(row: TransactionRow) {
+function resolveTransactionPaymentMethodDueDay(row: PaymentMethodDaysRow) {
   return row.payment_methods?.due_day == null
     ? null
     : Number(row.payment_methods.due_day);
@@ -1950,6 +1964,7 @@ function buildInstallmentRow(index: number, context: InstallmentRowContext) {
     plan,
     installmentCount,
   );
+  const occurrenceNotes = resolveOccurrenceNotes(installmentMetadata, notes);
 
   return {
     amount: resolveOccurrenceAmount(index, plan),
@@ -1967,9 +1982,12 @@ function buildInstallmentRow(index: number, context: InstallmentRowContext) {
     installment_number: installmentMetadata?.installmentNumber ?? null,
     installment_total: installmentMetadata?.installmentTotal ?? null,
     kind,
-    notes: encryptField(resolveOccurrenceNotes(installmentMetadata, notes)),
+    notes: encryptField(occurrenceNotes),
     payment_method_id: paymentMethodId,
     user_id: userId,
+    ...(isPausedSubscriptionNote(occurrenceNotes)
+      ? { is_subscription_paused: true }
+      : {}),
     ...(resolved.goalId ? { goal_id: resolved.goalId } : {}),
   };
 }
@@ -2057,7 +2075,6 @@ async function assertNonSavingsCategory(
 async function assertSavingsFundingOrFinancingAllowed(
   ctx: AuthenticatedUserContext,
   resolved: ResolvedNewTransactionInput,
-  funding: { amount: number; released: number },
 ) {
   if (resolved.kind !== "expense") {
     throw new Error(
@@ -2066,14 +2083,86 @@ async function assertSavingsFundingOrFinancingAllowed(
   }
 
   await assertNonSavingsCategory(ctx.supabase, ctx.userId, resolved.categoryId);
+}
 
-  if (funding.amount === 0) return;
+type SavingsFundedRow = {
+  date: string;
+  payment_method_id: string | null;
+  savings_funded_amount?: number | string;
+};
 
-  const totalSaved = await getSavingsAvailableToFund(ctx);
+type ReplacedRow = SavingsFundedRow & { id: string };
 
-  if (funding.amount > toCents(totalSaved + funding.released)) {
-    throw new Error("Savings funded amount exceeds the saved total.");
+function getSavingsFunded(row: SavingsFundedRow) {
+  return Number(row.savings_funded_amount ?? 0);
+}
+
+async function sumSavingsFundedByMonth(
+  { supabase, userId }: AuthenticatedUserContext,
+  ...rowSets: SavingsFundedRow[][]
+) {
+  const { data, error } = await supabase
+    .from("payment_methods")
+    .select("id, type, due_day, closing_day")
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(`Unable to load payment methods: ${error.message}`);
   }
+
+  const methods = new Map(
+    (
+      (data ?? []) as Pick<
+        PaymentMethodRow,
+        "closing_day" | "due_day" | "id" | "type"
+      >[]
+    ).map((method) => [method.id, method]),
+  );
+
+  return rowSets.map((rows) => {
+    const totals = new Map<string, number>();
+    for (const row of rows) {
+      const method = methods.get(row.payment_method_id ?? "");
+      const month = getRowFinancialMonth({
+        date: row.date,
+        payment_methods: method ?? null,
+      });
+      totals.set(month, (totals.get(month) ?? 0) + getSavingsFunded(row));
+    }
+    return totals;
+  });
+}
+
+// The new rows may use what would be saved without the rows they replace.
+// Failing that, they may keep what each month already used: a later deficit can
+// have zeroed the saved total, and that must not block an unrelated edit.
+async function assertSavingsCoverRows(
+  ctx: AuthenticatedUserContext,
+  rows: SavingsFundedRow[],
+  replacedRows: ReplacedRow[],
+) {
+  const funded = sumNumbers(rows.map(getSavingsFunded));
+  if (funded === 0) return;
+
+  const available = await getSavingsAvailableToFund(
+    ctx,
+    replacedRows.map((row) => row.id),
+  );
+  if (funded <= available) return;
+
+  if (replacedRows.length > 0) {
+    const [next, previous] = await sumSavingsFundedByMonth(
+      ctx,
+      rows,
+      replacedRows,
+    );
+    const keepsEveryMonth = [...next].every(
+      ([month, amount]) => toCents(amount) <= toCents(previous.get(month) ?? 0),
+    );
+    if (keepsEveryMonth) return;
+  }
+
+  throw new Error("Savings funded amount exceeds the saved total.");
 }
 
 function applySavingsFunding<T extends { amount: number }>(
@@ -2241,6 +2330,7 @@ type FinancedTransactionInput = {
   notes: string | null;
   financing: TransactionFinancingInput;
   savingsFundedAmount: number;
+  replacedRows: ReplacedRow[];
 };
 
 async function createFinancedTransaction(input: FinancedTransactionInput) {
@@ -2264,6 +2354,7 @@ async function createFinancedTransaction(input: FinancedTransactionInput) {
     ...applySavingsFundingToAll(expenseRows, savingsFundedAmount),
     ...incomeRows,
   ];
+  await assertSavingsCoverRows(ctx, rows, input.replacedRows);
 
   // One atomic call: the plan and its rows are saved together or not at all.
   const { error } = await ctx.supabase.rpc("save_transaction_batch", {
@@ -2303,6 +2394,7 @@ async function createPlainTransaction({
   resolved,
   notes,
   savingsFundedAmount,
+  replacedRows,
 }: Omit<FinancedTransactionInput, "financing">) {
   const plan = computeInstallmentPlan(
     resolved.kind,
@@ -2320,16 +2412,16 @@ async function createPlainTransaction({
     getUserCreatedMonth(ctx.createdAt),
   );
 
-  await insertTransactionRows(
-    ctx.supabase,
-    applySavingsFunding(filteredRows, savingsFundedAmount),
-  );
+  const fundedRows = applySavingsFunding(filteredRows, savingsFundedAmount);
+  await assertSavingsCoverRows(ctx, fundedRows, replacedRows);
+
+  await insertTransactionRows(ctx.supabase, fundedRows);
 }
 
-// releasedSavings: savings held by rows a replacement is about to delete.
+// replacedRows: rows the caller deletes once the new ones are saved.
 export async function createTransaction(
   input: NewTransactionInput,
-  releasedSavings = 0,
+  replacedRows: ReplacedRow[] = [],
 ) {
   const ctx = await getUserContext();
   const resolved = resolveNewTransactionInput(input);
@@ -2344,17 +2436,27 @@ export async function createTransaction(
   );
 
   if (input.financing || savingsFundedAmount > 0) {
-    await assertSavingsFundingOrFinancingAllowed(ctx, resolved, {
-      amount: savingsFundedAmount,
-      released: releasedSavings,
-    });
+    await assertSavingsFundingOrFinancingAllowed(ctx, resolved);
   }
 
   const notes = normalizeOptionalString(input.notes);
 
   if (!input.financing) {
-    await createPlainTransaction({ ctx, resolved, notes, savingsFundedAmount });
+    await createPlainTransaction({
+      ctx,
+      resolved,
+      notes,
+      savingsFundedAmount,
+      replacedRows,
+    });
     return;
+  }
+
+  // The app reads this prefix as its own paused marker and would hide the row.
+  if (isPausedSubscriptionNote(notes)) {
+    throw new Error(
+      'Notes of a financed transaction cannot start with "subscription paused".',
+    );
   }
 
   assertDateNotBeforeUserCreated(resolved.date, ctx.createdAt);
@@ -2364,6 +2466,7 @@ export async function createTransaction(
     notes,
     financing: input.financing,
     savingsFundedAmount,
+    replacedRows,
   });
 }
 
@@ -2715,7 +2818,10 @@ async function relabelSubscriptionOccurrences(
   const occurrenceIds = occurrences.map((occurrence) => occurrence.id);
   const { error } = await supabase
     .from("transactions")
-    .update({ notes: encryptField(`subscription ${occurrences.length}/12`) })
+    .update({
+      is_subscription_paused: false,
+      notes: encryptField(`subscription ${occurrences.length}/12`),
+    })
     .in("id", occurrenceIds)
     .eq("user_id", userId);
 
@@ -2800,6 +2906,7 @@ export async function setSubscriptionPaused(
     supabase
       .from("transactions")
       .update({
+        is_subscription_paused: paused,
         notes: encryptField(
           paused
             ? `subscription paused ${index + 1}/12`
@@ -3171,6 +3278,7 @@ export async function updateTransaction(input: UpdateTransactionInput) {
     ),
   ]);
 
+  const notes = input.notes?.trim() || null;
   const { error } = await supabase
     .from("transactions")
     .update({
@@ -3178,8 +3286,9 @@ export async function updateTransaction(input: UpdateTransactionInput) {
       category_id: categoryId,
       date,
       description: encryptDescription(description),
+      is_subscription_paused: isPausedSubscriptionNote(notes),
       kind,
-      notes: encryptField(input.notes?.trim() || null),
+      notes: encryptField(notes),
       payment_method_id: paymentMethodId,
       ...resolveGoalLinkUpdate(kind, goalId),
     })
@@ -3483,16 +3592,18 @@ async function deleteFinancingPlan(
   }
 }
 
-// Savings held by the plan's rows, released by a replacement. An amortized
-// plan cannot be replaced: recreating it would drop the extra payments.
-async function getPlanSavingsToRelease(
+// An amortized plan cannot be replaced: recreating it would drop the extra
+// payments.
+async function loadReplaceablePlanRows(
   supabase: SupabaseClient,
   userId: string,
   planId: string,
 ) {
   const { data, error } = await supabase
     .from("transactions")
-    .select("savings_funded_amount, is_amortization")
+    .select(
+      "id, date, payment_method_id, savings_funded_amount, is_amortization",
+    )
     .eq("user_id", userId)
     .eq("financing_plan_id", planId);
 
@@ -3500,18 +3611,13 @@ async function getPlanSavingsToRelease(
     throw new Error(`Unable to load financing rows: ${error.message}`);
   }
 
-  const rows = (data ?? []) as {
-    savings_funded_amount: number | string;
-    is_amortization?: boolean;
-  }[];
+  const rows = (data ?? []) as (ReplacedRow & { is_amortization?: boolean })[];
 
   if (rows.some((row) => row.is_amortization)) {
     throw new Error("A debt with amortizations cannot be edited as a whole.");
   }
 
-  return toCents(
-    rows.reduce((sum, row) => sum + Number(row.savings_funded_amount), 0),
-  );
+  return rows;
 }
 
 // Turns a single transaction or a whole financed operation into a new
@@ -3530,15 +3636,18 @@ export async function replaceTransaction(
     throw new Error("Plain installment groups cannot be replaced.");
   }
 
-  // toTransaction always sets savingsFundedAmount; the fallback only
-  // satisfies the optional field type.
-  /* c8 ignore next */
-  const rowSavings = current.savingsFundedAmount ?? 0;
-  const releasedSavings = planId
-    ? await getPlanSavingsToRelease(supabase, userId, planId)
-    : rowSavings;
+  const replacedRows = planId
+    ? await loadReplaceablePlanRows(supabase, userId, planId)
+    : [
+        {
+          id: transactionId,
+          date: current.date,
+          payment_method_id: current.paymentMethodId ?? null,
+          savings_funded_amount: current.savingsFundedAmount,
+        },
+      ];
 
-  await createTransaction(input, releasedSavings);
+  await createTransaction(input, replacedRows);
 
   if (planId) {
     await deleteFinancingPlan(supabase, userId, planId);
@@ -3638,26 +3747,6 @@ function carrySavingsShare(
     const share = old > 0 ? Number(row.savings_funded_amount) / old : 0;
     return schedule[index] ? toCents(schedule[index].payment * share) : 0;
   });
-}
-
-// The old installments release their savings; the extra payment and the
-// reshaped installments take theirs.
-async function assertAmortizationSavings(
-  ctx: AuthenticatedUserContext,
-  {
-    amount,
-    slices,
-    future,
-  }: { amount: number; slices: number[]; future: FutureInstallment[] },
-) {
-  const released = sumNumbers(
-    future.map((row) => Number(row.savings_funded_amount)),
-  );
-  const available = await getSavingsAvailableToFund(ctx);
-
-  if (sumNumbers([amount, ...slices]) > toCents(available + released)) {
-    throw new Error("Savings funded amount exceeds the saved total.");
-  }
 }
 
 // A reshaped installment keeps the slot (number, date, labels) of the one it replaces.
@@ -3778,26 +3867,22 @@ export async function amortizeDebt(rawInput: AmortizeDebtInput) {
       },
     },
   });
-  const slices = carrySavingsShare(future, schedule);
+  const rows = buildAmortizationRows({
+    userId,
+    input,
+    future,
+    paid,
+    schedule,
+    slices: carrySavingsShare(future, schedule),
+  });
 
   if (input.source === "savings") {
-    await assertAmortizationSavings(ctx, {
-      amount: input.amount,
-      slices,
-      future,
-    });
+    await assertSavingsCoverRows(ctx, rows, future);
   }
 
   await replaceFutureInstallments(supabase, {
     oldIds: future.map((row) => row.id),
-    rows: buildAmortizationRows({
-      userId,
-      input,
-      future,
-      paid,
-      schedule,
-      slices,
-    }),
+    rows,
   });
 }
 
@@ -4367,11 +4452,13 @@ export async function listTransactions(options?: ListTransactionsOptions) {
 async function getTotalSavedForMonth(
   selectedMonth: string,
   userContext: Awaited<ReturnType<typeof getUserContext>>,
+  excludedIds: string[] = [],
 ) {
   const { data, error } = await userContext.supabase.rpc(
     "calculate_total_saved",
     {
       p_selected_month: `${selectedMonth}-01`,
+      ...(excludedIds.length > 0 ? { p_excluded_ids: excludedIds } : {}),
     },
   );
 
@@ -4382,17 +4469,46 @@ async function getTotalSavedForMonth(
   return Number(data ?? 0);
 }
 
-// The saved total only subtracts funded slices dated up to the selected
-// month; slices already allocated to later months are committed too.
-async function getSavingsAvailableToFund(ctx: AuthenticatedUserContext) {
-  const { month, end } = getMonthRange(getCurrentMonthValue());
+type DatedPaymentRow = {
+  date: string;
+  payment_methods: Pick<
+    PaymentMethodRow,
+    "closing_day" | "due_day" | "type"
+  > | null;
+};
+
+type CommittedSavingsRow = DatedPaymentRow & {
+  id: string;
+  savings_funded_amount: number | string;
+};
+
+function getRowFinancialMonth(row: DatedPaymentRow) {
+  return getFinancialMonth({
+    date: row.date,
+    paymentMethodClosingDay: resolveTransactionPaymentMethodClosingDay(row),
+    paymentMethodDueDay: resolveTransactionPaymentMethodDueDay(row),
+    paymentMethodType: row.payment_methods?.type,
+  });
+}
+
+// The saved total only subtracts funded slices up to the selected financial
+// month; slices already allocated to later months are committed too, including
+// card purchases made this month after the invoice closed. excludedIds: rows
+// about to be replaced, which count neither as spent nor as committed.
+async function getSavingsAvailableToFund(
+  ctx: AuthenticatedUserContext,
+  excludedIds: string[] = [],
+) {
+  const { month, start } = getMonthRange(getCurrentMonthValue());
   const [totalSaved, { data, error }] = await Promise.all([
-    getTotalSavedForMonth(month, ctx),
+    getTotalSavedForMonth(month, ctx, excludedIds),
     ctx.supabase
       .from("transactions")
-      .select("savings_funded_amount")
+      .select(
+        "id, date, savings_funded_amount, payment_methods(type, due_day, closing_day)",
+      )
       .eq("user_id", ctx.userId)
-      .gt("date", end)
+      .gte("date", start)
       .gt("savings_funded_amount", 0),
   ]);
 
@@ -4400,9 +4516,12 @@ async function getSavingsAvailableToFund(ctx: AuthenticatedUserContext) {
     throw new Error(`Unable to load committed savings: ${error.message}`);
   }
 
-  const committed = (
-    (data ?? []) as { savings_funded_amount: number | string }[]
-  ).reduce((sum, row) => sum + Number(row.savings_funded_amount), 0);
+  const committed = ((data ?? []) as unknown as CommittedSavingsRow[])
+    .filter(
+      (row) =>
+        !excludedIds.includes(row.id) && getRowFinancialMonth(row) > month,
+    )
+    .reduce((sum, row) => sum + Number(row.savings_funded_amount), 0);
 
   return toCents(totalSaved - committed);
 }

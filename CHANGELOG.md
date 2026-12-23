@@ -20,6 +20,9 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Fixed
 
+- The month's closing balance rolls into Total saved with the same value shown on screen: paused subscriptions are left out, card purchases count in their invoice month, negative balances are covered from savings, and the total never drops below zero (#81).
+- Editing an expense paid from savings no longer lets it move to another month with savings that a later deficit already used, and a financed transaction rejects notes that the app would read as a paused subscription.
+- The Transactions and Reports cards that show the savings of one month are labelled Savings, not Total Saved, and the Reports trend has the right sign after a month that used up savings.
 - An installment advanced into the open card invoice shows in that invoice again; it was missing when the invoice is due after the month on screen.
 - Installment purchases put the rounding cent on the first installment (700 in 3 is 233.34 + 233.33 + 233.33).
 - Advancing card installments puts them in the invoice that is still open, not in an invoice that already closed.

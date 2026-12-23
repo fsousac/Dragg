@@ -42,7 +42,10 @@ const SUBSCRIPTION_ID = "55555555-5555-4555-8555-555555555555";
 // Minimal chainable fake query builder: every chain method returns itself,
 // and the builder is a thenable resolving to the configured response,
 // matching both `await query` (no terminal call) and `await query.maybeSingle()`.
-function qb(response: { data?: unknown; error?: unknown }) {
+function qb(
+  response: { data?: unknown; error?: unknown },
+  onUpdate?: (payload: unknown) => void,
+) {
   const builder: Record<string, unknown> = {};
   const chain = () => builder;
   Object.assign(builder, {
@@ -57,7 +60,10 @@ function qb(response: { data?: unknown; error?: unknown }) {
     order: chain,
     select: chain,
     single: chain,
-    update: chain,
+    update: (payload: unknown) => {
+      onUpdate?.(payload);
+      return builder;
+    },
     then: (
       resolve: (value: unknown) => void,
       reject: (reason: unknown) => void,
@@ -266,6 +272,7 @@ describe("updateSubscription", () => {
   });
 
   it("updates every future occurrence on success (category/payment set)", async () => {
+    const onUpdate = vi.fn();
     const supabase = setup([
       qb({
         data: subscriptionReference({
@@ -280,7 +287,7 @@ describe("updateSubscription", () => {
       }),
       qb({ data: { id: CATEGORY_ID }, error: null }),
       qb({ data: { id: PAYMENT_METHOD_ID }, error: null }),
-      qb({ error: null }),
+      qb({ error: null }, onUpdate),
       qb({ error: null }),
     ]);
     await expect(
@@ -291,6 +298,9 @@ describe("updateSubscription", () => {
       }),
     ).resolves.toBeUndefined();
     expect(supabase.from).toHaveBeenCalledWith("transactions");
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ is_subscription_paused: false }),
+    );
   });
 
   it("throws when updating an occurrence fails", async () => {
@@ -318,31 +328,39 @@ describe("setSubscriptionPaused", () => {
   });
 
   it("pauses every future occurrence (category/payment null)", async () => {
+    const onUpdate = vi.fn();
     setup([
       qb({ data: subscriptionReference(), error: null }),
       qb({
         data: [{ date: "2026-08-01", id: "occ-1", notes: "subscription 1/12" }],
         error: null,
       }),
-      qb({ error: null }),
+      qb({ error: null }, onUpdate),
     ]);
     await expect(
       setSubscriptionPaused(SUBSCRIPTION_ID, true),
     ).resolves.toBeUndefined();
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ is_subscription_paused: true }),
+    );
   });
 
   it("resumes every future occurrence", async () => {
+    const onUpdate = vi.fn();
     setup([
       qb({ data: subscriptionReference(), error: null }),
       qb({
         data: [{ date: "2026-08-01", id: "occ-1", notes: "subscription 1/12" }],
         error: null,
       }),
-      qb({ error: null }),
+      qb({ error: null }, onUpdate),
     ]);
     await expect(
       setSubscriptionPaused(SUBSCRIPTION_ID, false),
     ).resolves.toBeUndefined();
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ is_subscription_paused: false }),
+    );
   });
 
   it("throws when an occurrence update fails", async () => {
