@@ -382,7 +382,7 @@ function buildSummaryChips(
     },
     {
       icon: PiggyBank,
-      label: t("dashboard.summary.totalSaved"),
+      label: t("data.group.savings"),
       value: formatCurrency(monthlySummary.savings),
       iconBg: "bg-violet-500/10",
       iconColor: "text-violet-600 dark:text-violet-400",

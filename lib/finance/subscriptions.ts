@@ -121,10 +121,14 @@ export function buildSubscriptionOverview(
 export type SubscriptionOccurrenceDeleteScope =
   "single" | "this_and_following_unpaid";
 
+export function isPausedSubscriptionNote(notes: string | null | undefined) {
+  return notes?.startsWith("subscription paused") ?? false;
+}
+
 export function isPausedSubscriptionOccurrence(
   occurrence: SubscriptionOccurrenceLike,
 ) {
-  return occurrence.notes?.startsWith("subscription paused") ?? false;
+  return isPausedSubscriptionNote(occurrence.notes);
 }
 
 export function shouldShowSubscriptionOccurrenceInTransactionHistory(input: {

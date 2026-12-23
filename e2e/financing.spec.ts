@@ -131,13 +131,15 @@ test("splits every installment between balance and savings with the slider", asy
   const slider = dialog.getByRole("slider", {
     name: "How much comes from savings",
   });
+  const balancePart = dialog.getByLabel("Balance per installment");
+  const savingsPart = dialog.getByLabel("Savings per installment");
   await slider.focus();
   await page.keyboard.press("End");
-  await expect(dialog.getByText("$104.03 per installment")).toBeVisible();
-  await expect(dialog.getByText("$0.00 per installment")).toBeVisible();
+  await expect(savingsPart).toHaveValue("104,03");
+  await expect(balancePart).not.toHaveValue(/[1-9]/);
   await page.keyboard.press("Home");
-  await expect(dialog.getByText("$104.03 per installment")).toBeVisible();
-  await expect(dialog.getByText("$0.00 per installment")).toBeVisible();
+  await expect(balancePart).toHaveValue("104,03");
+  await expect(savingsPart).not.toHaveValue(/[1-9]/);
   await saveTransaction(page, dialog);
 
   await expect(

@@ -32,7 +32,7 @@ export default defineConfig({
     },
     {
       name: "mobile-chrome",
-      testIgnore: /(landing|auth)\.spec\.ts/,
+      testIgnore: /(landing|auth|total-saved)\.spec\.ts/,
       use: { ...devices["Pixel 7"], storageState: "e2e/.auth/user.json" },
       dependencies: ["setup"],
     },

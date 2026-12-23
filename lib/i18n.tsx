@@ -689,7 +689,7 @@ const messages = {
     "transaction.advanced.impliedRate": "Implied rate",
     "transaction.advanced.previewError": "Check the financing values.",
     "transaction.advanced.balanceAlert":
-      "This month's available balance is lower than the part paid from balance. The difference will be covered by your saved total when the month closes.",
+      "This month's available balance is lower than the part paid from balance. When the month closes, the difference comes out of your saved total, up to the amount saved.",
     "transaction.advanced.perMonth": "p.m.",
     "transaction.advanced.perYear": "p.y.",
     "financing.title": "Financing",
@@ -1470,7 +1470,7 @@ const messages = {
     "transaction.advanced.impliedRate": "Taxa implícita",
     "transaction.advanced.previewError": "Revise os valores do financiamento.",
     "transaction.advanced.balanceAlert":
-      "O saldo disponível do mês é menor que a parte paga pelo saldo. A diferença será coberta pelo total guardado no fechamento do mês.",
+      "O saldo disponível do mês é menor que a parte paga pelo saldo. No fechamento do mês, a diferença sairá do total guardado, até o limite do valor guardado.",
     "transaction.advanced.perMonth": "a.m.",
     "transaction.advanced.perYear": "a.a.",
     "financing.title": "Financiamento",

@@ -49,7 +49,7 @@ type ReportsScreenProps = {
 
 function getPercentageChange(current: number, previous: number) {
   if (previous === 0) return current === 0 ? 0 : 100;
-  return ((current - previous) / previous) * 100;
+  return ((current - previous) / Math.abs(previous)) * 100;
 }
 
 function csvEscape(value: string | number | null) {
@@ -381,7 +381,7 @@ function buildReportsSummaryCards({
       expenseChange <= 0,
     ] as const,
     [
-      t("dashboard.summary.totalSaved"),
+      t("data.group.savings"),
       currentMonth.savings,
       savingsChange,
       savingsChange >= 0,

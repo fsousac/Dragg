@@ -25,6 +25,7 @@ The current committed schema defines these Supabase tables:
 - `011_add_financing_plans.sql`: adds the immutable, RLS-scoped `financing_plans` table and the transaction columns `financing_plan_id` (on delete cascade), `principal_portion`, `interest_portion`, and `savings_funded_amount`. It also extends the owner-refs trigger to financing plans, adds an update trigger that keeps `savings_funded_amount` and financed rows consistent on edit, and makes `calculate_total_saved` take savings-funded expenses out of the saved total.
 - `012_add_debt_amortization.sql`: adds `transactions.is_amortization`, which flags the extra payment row of a financing plan (no installment number, whole amount is principal). Amortizing pays the interest accrued since the last payment first, then replaces the plan's future installments with smaller ones over the same term, or with as many as the old payment needs (shorter term).
 - `013_add_transaction_goal_link.sql`: adds nullable `transactions.goal_id` (on delete set null, expenses only) and extends the owner-refs trigger to goals. A linked row counts toward the goal once its date is reached; `listGoals` adds `principal_portion` (or `amount`) of those rows to `goals.current_amount`, capped at the target.
+- `015_align_total_saved_with_month_balance.sql`: adds `transactions.is_subscription_paused` and makes `calculate_total_saved` roll over the month balance the app shows: it skips paused subscriptions, counts card purchases in their invoice month, takes every negative closing balance out of the savings, and floors the total at zero each month. An optional second argument, `p_excluded_ids`, answers what would be saved without rows an edit is about to replace. Apply it before merging to `main` (the merge deploys the code that writes the column), then run `scripts/backfill-encrypt-fields.ts` to flag subscriptions paused earlier. Run the script again after any app rollback, since older code does not keep the column in sync.
 
 ## What belongs in the repository
 
@@ -103,6 +104,7 @@ The application has backward-compatible fallbacks for older environments that do
 - `principal_portion`
 - `interest_portion`
 - `savings_funded_amount`
+- `is_subscription_paused` — mirrors the encrypted `subscription paused` note so SQL can skip those rows.
 - `notes` — application-layer encrypted (`lib/crypto/field-encryption.ts`), random IV; never plaintext at rest.
 - `payment_method_id`
 - `created_at`
@@ -115,7 +117,7 @@ Installment prepayment uses `advanced_to_month` and `advanced_at`. The original 
 
 Rows of a financed operation (interest-bearing purchase or loan) share `financing_plan_id`. Installment rows also use the plan id as `installment_group_id`. The down-payment and loan-income rows have no installment number, because check `transactions_installment_fields_consistent` forbids a group id without one. `principal_portion` and `interest_portion` split each installment. `savings_funded_amount` is the part of an expense paid from the saved total, and it is always ≤ `amount`. Deleting the plan cascades to all of its rows.
 
-Subscription rows use `notes` values beginning with `subscription`; paused subscriptions use `subscription paused`. Since `notes` is stored encrypted, this prefix check happens in application code against the decrypted value (`lib/finance/transactions.ts`), not as a SQL `LIKE` predicate.
+Subscription rows use `notes` values beginning with `subscription`; paused subscriptions use `subscription paused`. Since `notes` is stored encrypted, this prefix check happens in application code against the decrypted value (`lib/finance/transactions.ts`), not as a SQL `LIKE` predicate. Code that writes a paused note must also set `is_subscription_paused`.
 
 ## Monthly budget fields in the schema
 

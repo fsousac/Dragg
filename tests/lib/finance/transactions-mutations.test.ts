@@ -622,6 +622,20 @@ describe("updateTransaction", () => {
     expect(payloads[2]).toMatchObject({ goal_id: null });
   });
 
+  it("keeps the paused flag in step with the subscription note", async () => {
+    const payloads: unknown[] = [];
+    const onUpdate = (payload: unknown) => payloads.push(payload);
+    for (const notes of ["subscription paused 2/12", "subscription 2/12", ""]) {
+      setup([qb({ error: null }, { onUpdate })]);
+      await updateTransaction({ ...validInput, notes });
+    }
+    expect(payloads).toMatchObject([
+      { is_subscription_paused: true },
+      { is_subscription_paused: false },
+      { is_subscription_paused: false },
+    ]);
+  });
+
   it("drops the goal link when the kind is no longer an expense", async () => {
     let payload: unknown;
     setup([qb({ error: null }, { onUpdate: (value) => (payload = value) })]);
@@ -1145,7 +1159,16 @@ describe("createTransaction — savings funding and financing", () => {
 
   it("rejects savings already committed to rows dated after this month", async () => {
     const supabase = setup([
-      qb({ data: [{ savings_funded_amount: 900 }], error: null }),
+      qb({
+        data: [
+          {
+            date: "2999-01-10",
+            payment_methods: null,
+            savings_funded_amount: 900,
+          },
+        ],
+        error: null,
+      }),
     ]);
     supabase.rpc.mockResolvedValue({ data: 1000, error: null });
     await expect(
@@ -1155,6 +1178,86 @@ describe("createTransaction — savings funding and financing", () => {
         savingsFundedAmount: 200,
       }),
     ).rejects.toThrow("Savings funded amount exceeds the saved total.");
+  });
+
+  it("commits savings on a card purchase made this month after the invoice closed", async () => {
+    vi.useFakeTimers({ now: new Date(2029, 11, 20), toFake: ["Date"] });
+    try {
+      const cardRow = (date: string) => ({
+        date,
+        payment_methods: { closing_day: 10, due_day: 17, type: "credit" },
+        savings_funded_amount: 900,
+      });
+      const committedFrom = vi.fn();
+      const fund = (date: string) => {
+        const committed = qb({ data: [cardRow(date)], error: null });
+        committed.gte = (...args: unknown[]) => {
+          committedFrom(...args);
+          return committed;
+        };
+        const supabase = setup([committed, qb({ error: null })]);
+        supabase.rpc.mockResolvedValue({ data: 1000, error: null });
+        return createTransaction({
+          ...expense,
+          installmentCount: 1,
+          savingsFundedAmount: 200,
+        });
+      };
+
+      await expect(fund("2029-12-11")).rejects.toThrow(
+        "Savings funded amount exceeds the saved total.",
+      );
+      // Still on this month's invoice, so the saved total already subtracts it.
+      await expect(fund("2029-12-10")).resolves.toBeUndefined();
+      // The query has to reach back to this month's rows to see the purchase.
+      expect(committedFrom).toHaveBeenCalledWith("date", "2029-12-01");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("flags a new row whose note hides it as a paused subscription", async () => {
+    let captured: Row[] = [];
+    setup([
+      qb(
+        { error: null },
+        {
+          onInsert: (rows) => {
+            captured = rows as Row[];
+          },
+        },
+      ),
+    ]);
+    await createTransaction({
+      ...expense,
+      installmentCount: 1,
+      notes: "subscription paused in March",
+    });
+    expect(captured).toEqual([
+      expect.objectContaining({ is_subscription_paused: true }),
+    ]);
+  });
+
+  it("refuses a financed transaction whose note reads as a paused marker", async () => {
+    setup([]);
+    await expect(
+      createTransaction({
+        ...expense,
+        notes: "subscription paused in March",
+        financing: {
+          operationType: "purchase",
+          interestSystem: "price",
+          rateInputMode: "rate",
+          rate: 2,
+          ratePeriod: "monthly",
+          downPayment: 0,
+          fees: 0,
+        } as never,
+      }),
+    ).rejects.toThrow(
+      'Notes of a financed transaction cannot start with "subscription paused".',
+    );
+    expect(batchCalls).toEqual([]);
   });
 
   it("rejects savings above the saved total", async () => {
@@ -1735,20 +1838,109 @@ describe("replaceTransaction", () => {
     expect(supabase.from).toHaveBeenLastCalledWith("transactions");
   });
 
-  it("releases the original row's savings for the new definition", async () => {
+  describe("when a later deficit zeroed the saved total", () => {
+    const card = {
+      id: PAYMENT_METHOD_ID,
+      type: "credit",
+      closing_day: 10,
+      due_day: 17,
+    };
+    // 500 taken from savings on 2030-01-15, nothing saved without it.
+    const replaceFunded = (
+      change: Partial<Parameters<typeof replaceTransaction>[1]>,
+      methods: { data: unknown; error: unknown } = {
+        data: [card],
+        error: null,
+      },
+    ) => {
+      const supabase = setup([
+        qb({
+          data: {
+            ...nonInstallmentRow,
+            date: "2030-01-15",
+            payment_method_id: null,
+            savings_funded_amount: "500",
+          },
+          error: null,
+        }),
+        // The payment method lookup of the ownership check, when there is one.
+        ...(change.paymentMethod
+          ? [qb({ data: { id: PAYMENT_METHOD_ID }, error: null })]
+          : []),
+        qb({ data: [], error: null }),
+        qb(methods),
+        qb({ error: null }),
+        deleteQb(),
+      ]);
+      supabase.rpc.mockResolvedValue({ data: 0, error: null });
+      return {
+        supabase,
+        result: replaceTransaction(TRANSACTION_ID, {
+          ...input,
+          savingsFundedAmount: 500,
+          ...change,
+        }),
+      };
+    };
+    const tooMuch = "Savings funded amount exceeds the saved total.";
+
+    it("still accepts an edit that keeps the month and the amount", async () => {
+      const { result, supabase } = replaceFunded({
+        date: "2030-01-20",
+        description: "Fixed typo",
+      });
+      await expect(result).resolves.toBeUndefined();
+      expect(supabase.rpc).toHaveBeenCalledWith(
+        "calculate_total_saved",
+        expect.objectContaining({ p_excluded_ids: [TRANSACTION_ID] }),
+      );
+    });
+
+    it.each([
+      ["to another month", { date: "2030-02-15" }],
+      ["to a later invoice", { paymentMethod: PAYMENT_METHOD_ID }],
+      ["into installments", { installmentCount: 2 }],
+      ["to a higher amount", { amount: 600, savingsFundedAmount: 600 }],
+    ])("rejects moving the expense %s", async (_name, change) => {
+      await expect(replaceFunded(change).result).rejects.toThrow(tooMuch);
+    });
+
+    it("reports a payment method load error and accepts an empty list", async () => {
+      await expect(
+        replaceFunded({}, { data: null, error: { message: "pm" } }).result,
+      ).rejects.toThrow("Unable to load payment methods: pm");
+      await expect(
+        replaceFunded({}, { data: null, error: null }).result,
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  it("lets an expense move when the savings exist without it", async () => {
     const supabase = setup([
       qb({
         data: { ...nonInstallmentRow, savings_funded_amount: "500" },
         error: null,
       }),
-      qb({ data: [], error: null }),
+      // The replaced row itself must not count as committed.
+      qb({
+        data: [
+          {
+            id: TRANSACTION_ID,
+            date: "2999-01-10",
+            payment_methods: null,
+            savings_funded_amount: 500,
+          },
+        ],
+        error: null,
+      }),
       qb({ error: null }),
       deleteQb(),
     ]);
-    supabase.rpc.mockResolvedValue({ data: 0, error: null });
+    supabase.rpc.mockResolvedValue({ data: 500, error: null });
     await expect(
       replaceTransaction(TRANSACTION_ID, {
         ...input,
+        date: "2030-05-15",
         savingsFundedAmount: 500,
       }),
     ).resolves.toBeUndefined();
@@ -1774,8 +1966,8 @@ describe("replaceTransaction", () => {
       }),
       qb({
         data: [
-          { savings_funded_amount: "300" },
-          { savings_funded_amount: 200 },
+          { id: "p1", savings_funded_amount: "300" },
+          { id: "p2", savings_funded_amount: 200 },
         ],
         error: null,
       }),
@@ -1783,11 +1975,15 @@ describe("replaceTransaction", () => {
       qb({ error: null }, { onInsert: () => events.push("inserted") }),
       deleteQb(events),
     ]);
-    supabase.rpc.mockResolvedValue({ data: 0, error: null });
+    supabase.rpc.mockResolvedValue({ data: 500, error: null });
     await replaceTransaction(TRANSACTION_ID, {
       ...input,
       savingsFundedAmount: 500,
     });
+    expect(supabase.rpc).toHaveBeenCalledWith(
+      "calculate_total_saved",
+      expect.objectContaining({ p_excluded_ids: ["p1", "p2"] }),
+    );
     expect(events).toEqual(["inserted", "deleted"]);
     expect(supabase.from).toHaveBeenLastCalledWith("financing_plans");
   });
@@ -1970,7 +2166,7 @@ describe("amortizeDebt", () => {
       qb({ data: [future(1, "260"), future(2)], error: null }),
       qb({ data: [], error: null }),
     ]);
-    captureBatch(supabase, { savedTotal: 500 });
+    captureBatch(supabase, { savedTotal: 760 });
     await amortizeDebt({ ...input, source: "savings" });
     expect(batchCalls[0].rows[0].savings_funded_amount).toBe(400);
     expect(Number(batchCalls[0].rows[1].savings_funded_amount)).toBeGreaterThan(
@@ -1983,6 +2179,7 @@ describe("amortizeDebt", () => {
     const supabase = setup([
       qb({ data: planRow, error: null }),
       qb({ data: [future(1), future(2)], error: null }),
+      qb({ data: [], error: null }),
       qb({ data: [], error: null }),
     ]);
     supabase.rpc.mockResolvedValue({ data: 100, error: null });
