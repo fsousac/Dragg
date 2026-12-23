@@ -4162,13 +4162,48 @@ function resolveQueryStart(
   includeCreditCardInvoices: boolean,
 ) {
   if (!monthRange) return null;
-  if (useFinancialMonth) {
-    return `${getPreviousMonthValue(monthRange.month)}-01`;
-  }
-  if (includeCreditCardInvoices) {
-    return `${getMonthOffsetValue(monthRange.month, -2)}-01`;
-  }
-  return monthRange.start;
+  // The previous month is always loaded: its card purchases after the closing
+  // day belong to this financial month.
+  const offset = includeCreditCardInvoices && !useFinancialMonth ? -2 : -1;
+  return `${getMonthOffsetValue(monthRange.month, offset)}-01`;
+}
+
+// Shows what is left of each closed month as a saving. calculate_total_saved
+// already counts that money, so the row is derived on every read and never
+// stored: any later change to the month updates or removes it.
+function buildAutomaticSavings(
+  transactions: Transaction[],
+  selectedMonth: string | undefined,
+  includePrevious: boolean,
+): Transaction[] {
+  if (!selectedMonth) return [];
+  const currentMonth = getTodayValue().slice(0, 7);
+  const months = includePrevious
+    ? [...new Set(transactions.map(getFinancialMonth))]
+        .filter((month) => month <= selectedMonth)
+        .sort((left, right) => left.localeCompare(right))
+    : [selectedMonth];
+
+  return months.flatMap((month) => {
+    if (month >= currentMonth) return [];
+    const leftover = computeAvailableBalance(
+      filterByFinancialMonth(transactions, month),
+    );
+    if (leftover <= 0) return [];
+
+    return {
+      amount: -leftover,
+      categoryId: null,
+      categoryKey: "data.category.savings",
+      date: getMonthRange(month).end,
+      descriptionKey: "transaction.automaticSaving",
+      group: "savings",
+      icon: groupIcons.savings,
+      id: `automatic-saving-${month}`,
+      isAutomaticSaving: true,
+      type: "saving",
+    };
+  });
 }
 
 function finalizeTransactionRows(
@@ -4210,9 +4245,16 @@ function finalizeTransactionRows(
         })
       : filteredTransactions;
 
-  return params.includeFuture
-    ? markPlannedTransactions(resultTransactions)
-    : resultTransactions;
+  return [
+    ...buildAutomaticSavings(
+      transactions,
+      params.monthRange?.month,
+      params.includePrevious,
+    ),
+    ...(params.includeFuture
+      ? markPlannedTransactions(resultTransactions)
+      : resultTransactions),
+  ];
 }
 
 function applyTransactionDateRange<
@@ -4546,11 +4588,11 @@ function sumSavingsFunded(transactions: Transaction[]) {
 // Month balance after spending, where the savings-funded part of an expense
 // is paid by the saved total instead of this month's income.
 function computeAvailableBalance(transactions: Transaction[]) {
-  return (
+  return toCents(
     sumTransactionsByType(transactions, "income") -
-    (sumTransactionsByType(transactions, "expense") -
-      sumSavingsFunded(transactions)) -
-    sumTransactionsByType(transactions, "saving")
+      (sumTransactionsByType(transactions, "expense") -
+        sumSavingsFunded(transactions)) -
+      sumTransactionsByType(transactions, "saving"),
   );
 }
 

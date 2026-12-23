@@ -67,6 +67,8 @@ const translations: Record<string, string> = {
   "transaction.addDescription": "Fill in the details",
   "transaction.addTitle": "New transaction",
   "transaction.amount": "Transaction amount",
+  "transaction.automaticSaving": "Month leftover",
+  "transaction.automaticSavingDescription": "Calculated from the month",
   "transaction.category": "Category",
   "transaction.creditCardInvoice": "Credit card invoice",
   "transaction.creditCardInvoiceFor": "Invoice for",
@@ -618,6 +620,52 @@ describe("TransactionRow rendering variants", () => {
     renderScreen({ transactions: [invoiceRow] });
 
     expect(getRowMoreButton("Invoice for data.paymentMethod.card")).toBeNull();
+  });
+
+  it("shows a closed month's balance as a plain zero", () => {
+    renderScreen({
+      monthlySummary: {
+        totalExpenses: 693.19,
+        totalIncome: 1000,
+        totalSavings: 306.81,
+        totalSavingsFunded: 0,
+      },
+    });
+
+    expect(screen.getByText("$0.00")).toBeInTheDocument();
+  });
+
+  it("shows an automatic saving as read-only, with an explanation instead of the edit form", async () => {
+    const user = userEvent.setup();
+    renderScreen({
+      transactions: [
+        makeTransaction({
+          amount: -193.19,
+          categoryKey: "data.category.investments",
+          date: "2026-07-31",
+          descriptionKey: "transaction.automaticSaving",
+          group: "savings",
+          id: "automatic-saving-2026-07",
+          isAutomaticSaving: true,
+          type: "saving",
+        }),
+      ],
+    });
+
+    expect(getRowMoreButton("Month leftover")).toBeNull();
+
+    await user.click(getRowOpenButton("Month leftover"));
+    const dialog = within(await screen.findByRole("dialog"));
+
+    expect(
+      dialog.getByRole("heading", { name: "Month leftover" }),
+    ).toBeInTheDocument();
+    expect(dialog.getByText("Calculated from the month")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
+    for (const name of ["Delete", "Save changes"]) {
+      expect(dialog.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("shows the planned badge for future planned transactions and excludes invoices from the day net", () => {

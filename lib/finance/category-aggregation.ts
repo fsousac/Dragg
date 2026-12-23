@@ -24,7 +24,9 @@ export function buildExpensesByCategoryData(
   return transactions
     .filter(
       (transaction) =>
-        transaction.type !== "income" && isCategoryGroup(transaction.group),
+        transaction.type !== "income" &&
+        !transaction.isAutomaticSaving &&
+        isCategoryGroup(transaction.group),
     )
     .reduce((acc, transaction) => {
       const group = transaction.group as ExpenseCategoryGroup;

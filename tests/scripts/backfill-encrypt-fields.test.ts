@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runBackfill } from "../../scripts/backfill-encrypt-fields";
 import {
+  decryptField,
   encryptDescription,
   encryptField,
+  isAlreadyEncrypted,
 } from "../../lib/crypto/field-encryption";
 
 process.env.FIELD_ENCRYPTION_KEY = randomBytes(32).toString("base64");
@@ -102,7 +104,11 @@ describe("runBackfill", () => {
 
     const result = await runBackfill(supabase as never);
 
-    expect(result).toEqual({ profilesUpdated: 1, transactionsUpdated: 1 });
+    expect(result).toEqual({
+      profilesUpdated: 1,
+      transactionsUpdated: 1,
+      unreadable: [],
+    });
     expect(supabase.profilesTable.updates).toHaveLength(1);
     expect(supabase.profilesTable.updates[0].id).toBe("p1");
     expect(supabase.transactionsTable.updates).toHaveLength(1);
@@ -124,7 +130,11 @@ describe("runBackfill", () => {
     await runBackfill(supabase as never);
     const secondRun = await runBackfill(supabase as never);
 
-    expect(secondRun).toEqual({ profilesUpdated: 0, transactionsUpdated: 0 });
+    expect(secondRun).toEqual({
+      profilesUpdated: 0,
+      transactionsUpdated: 0,
+      unreadable: [],
+    });
   });
 
   it("flags subscriptions paused before the column existed, once", async () => {
@@ -175,7 +185,8 @@ describe("runBackfill", () => {
     // Shape of a real value (IV + tag + ciphertext) made with another key.
     const foreign = randomBytes(40).toString("base64");
     const supabase = makeSupabase(
-      [{ id: "p1", name: foreign, email: foreign }],
+      // Read first and still plain: it must not be written with the wrong key.
+      [{ id: "p1", name: "Ana", email: "ana@example.com" }],
       [
         {
           id: "t1",
@@ -193,12 +204,67 @@ describe("runBackfill", () => {
     expect(supabase.transactionsTable.updates).toEqual([]);
   });
 
+  it.each([
+    ["a boleto barcode", "23793381286000000000300000000040184340000010"],
+    ["a SHA-256 hash", "0a1b2c3d".repeat(8)],
+  ])("encrypts %s, which is valid base64 too", async (_name, code) => {
+    const transaction = {
+      id: "t1",
+      description: code,
+      is_subscription_paused: false,
+      notes: code,
+    };
+    const supabase = makeSupabase([], [transaction]);
+
+    const result = await runBackfill(supabase as never);
+
+    expect(result.transactionsUpdated).toBe(1);
+    expect(result.unreadable).toEqual([]);
+    expect(isAlreadyEncrypted(transaction.description)).toBe(true);
+    expect(decryptField(transaction.notes)).toBe(code);
+  });
+
+  it("reports a value it cannot read, leaves it alone, and carries on", async () => {
+    // Either a mixed-case code in plain text or a value from another key.
+    const unreadable = randomBytes(40).toString("base64");
+    const supabase = makeSupabase(
+      [{ id: "p1", name: encryptField("Ana"), email: null }],
+      [
+        {
+          id: "t1",
+          description: "Gym",
+          is_subscription_paused: true,
+          notes: unreadable,
+        },
+        {
+          id: "t2",
+          description: "Mercado",
+          is_subscription_paused: false,
+          notes: null,
+        },
+      ],
+    );
+
+    const result = await runBackfill(supabase as never);
+
+    expect(result.unreadable).toEqual(["transactions t1 (notes)"]);
+    // The paused flag comes from the notes, so it stays as it was.
+    expect(supabase.transactionsTable.updates).toEqual([
+      { id: "t1", patch: { description: encryptDescription("Gym") } },
+      { id: "t2", patch: { description: encryptDescription("Mercado") } },
+    ]);
+  });
+
   it("returns zero updates when there is nothing to backfill", async () => {
     const supabase = makeSupabase([], []);
 
     const result = await runBackfill(supabase as never);
 
-    expect(result).toEqual({ profilesUpdated: 0, transactionsUpdated: 0 });
+    expect(result).toEqual({
+      profilesUpdated: 0,
+      transactionsUpdated: 0,
+      unreadable: [],
+    });
   });
 
   it("handles null profile name/email without treating them as needing encryption", async () => {

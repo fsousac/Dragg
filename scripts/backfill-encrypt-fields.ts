@@ -32,15 +32,15 @@ type TransactionRow = {
   notes: string | null;
 };
 
-type BackfillConfig<Row extends { id: string }> = {
-  table: string;
-  columns: string;
+type TableSource = { table: string; columns: string };
+type BackfillConfig<Row extends { id: string }> = TableSource & {
+  encryptedColumns: string[];
   resolvePatch: (row: Row) => Record<string, unknown> | null;
 };
 
 async function fetchPage<T>(
   supabase: SupabaseClient,
-  config: { table: string; columns: string },
+  config: TableSource,
   cursor: string | null,
 ): Promise<T[]> {
   let query = supabase
@@ -74,46 +74,55 @@ async function applyPatch(
   }
 }
 
+async function* readRows<Row extends { id: string }>(
+  supabase: SupabaseClient,
+  source: TableSource,
+): AsyncGenerator<Row> {
+  let cursor: string | null = null;
+
+  for (;;) {
+    const rows: Row[] = await fetchPage<Row>(supabase, source, cursor);
+    yield* rows;
+    if (rows.length < BATCH_SIZE) return;
+    cursor = rows.at(-1)!.id;
+  }
+}
+
 async function backfillTable<Row extends { id: string }>(
   supabase: SupabaseClient,
   config: BackfillConfig<Row>,
 ): Promise<number> {
   let updated = 0;
-  let cursor: string | null = null;
 
-  for (;;) {
-    const rows: Row[] = await fetchPage<Row>(supabase, config, cursor);
-    if (!rows.length) break;
-
-    for (const row of rows) {
-      const patch = config.resolvePatch(row);
-      if (patch) {
-        await applyPatch(
-          supabase,
-          { table: config.table, rowId: row.id },
-          patch,
-        );
-        updated += 1;
-      }
+  for await (const row of readRows<Row>(supabase, config)) {
+    const patch = config.resolvePatch(row);
+    if (patch) {
+      await applyPatch(supabase, { table: config.table, rowId: row.id }, patch);
+      updated += 1;
     }
-
-    cursor = rows.at(-1)!.id;
-    if (rows.length < BATCH_SIZE) break;
   }
 
   return updated;
 }
 
-// A value shaped like ciphertext (IV + auth tag + data, base64) that does not
-// decrypt was written with another key; encrypting it again would destroy it.
-function needsEncryption(stored: string): boolean {
-  if (isAlreadyEncrypted(stored)) return false;
+// Shaped like ciphertext (IV + auth tag + data, base64) but not decryptable:
+// written with another key, or a long code in plain text. Ciphertext is random,
+// so at this length it always mixes upper and lower case, unlike a barcode or a
+// hash. What is left is ambiguous, and encrypting it again could destroy it.
+function isUnreadable(stored: string | null): boolean {
+  if (!stored || isAlreadyEncrypted(stored)) return false;
 
   const bytes = Buffer.from(stored, "base64");
-  if (bytes.length > 28 && bytes.toString("base64") === stored) {
-    throw new Error("FIELD_ENCRYPTION_KEY does not match the stored data.");
-  }
-  return true;
+  return (
+    bytes.length > 28 &&
+    bytes.toString("base64") === stored &&
+    /[a-z]/.test(stored) &&
+    /[A-Z]/.test(stored)
+  );
+}
+
+function needsEncryption(stored: string): boolean {
+  return !isAlreadyEncrypted(stored) && !isUnreadable(stored);
 }
 
 function resolveProfilePatch(row: ProfileRow) {
@@ -134,7 +143,10 @@ function resolveTransactionPatch(row: TransactionRow) {
 
   // The encrypted marker is the source of truth: this flags subscriptions
   // paused before migration 015 and clears flags left stale by a rollback.
-  const isPaused = isPausedSubscriptionNote(decryptField(row.notes));
+  // Notes that cannot be read say nothing, so the flag stays.
+  const isPaused = isUnreadable(row.notes)
+    ? row.is_subscription_paused
+    : isPausedSubscriptionNote(decryptField(row.notes));
   const needsPausedFlag = isPaused !== row.is_subscription_paused;
 
   if (!needsDescription && !needsNotes && !needsPausedFlag) return null;
@@ -148,31 +160,86 @@ function resolveTransactionPatch(row: TransactionRow) {
   };
 }
 
-export async function runBackfill(supabase: SupabaseClient) {
-  const profilesUpdated = await backfillTable<ProfileRow>(supabase, {
-    table: "profiles",
-    columns: "id, name, email",
-    resolvePatch: resolveProfilePatch,
-  });
-  const transactionsUpdated = await backfillTable<TransactionRow>(supabase, {
-    table: "transactions",
-    columns: "id, description, notes, is_subscription_paused",
-    resolvePatch: resolveTransactionPatch,
-  });
+const PROFILES: BackfillConfig<ProfileRow> = {
+  table: "profiles",
+  columns: "id, name, email",
+  encryptedColumns: ["name", "email"],
+  resolvePatch: resolveProfilePatch,
+};
 
-  return { profilesUpdated, transactionsUpdated };
+const TRANSACTIONS: BackfillConfig<TransactionRow> = {
+  table: "transactions",
+  columns: "id, description, notes, is_subscription_paused",
+  encryptedColumns: ["description", "notes"],
+  resolvePatch: resolveTransactionPatch,
+};
+
+// Reads everything before the first write, so a wrong key changes nothing. One
+// value that decrypts is enough to prove the key.
+async function findUnreadableValues(
+  supabase: SupabaseClient,
+): Promise<string[]> {
+  const unreadable: string[] = [];
+  let isKeyProven = false;
+
+  for (const source of [PROFILES, TRANSACTIONS]) {
+    const rows = readRows<{ id: string } & Record<string, string | null>>(
+      supabase,
+      source,
+    );
+    for await (const row of rows) {
+      for (const column of source.encryptedColumns) {
+        isKeyProven ||= isAlreadyEncrypted(row[column]);
+        if (isUnreadable(row[column])) {
+          unreadable.push(`${source.table} ${row.id} (${column})`);
+        }
+      }
+    }
+  }
+
+  if (unreadable.length > 0 && !isKeyProven) {
+    throw new Error(
+      `FIELD_ENCRYPTION_KEY does not match the stored data: nothing decrypts, and ${unreadable.length} value(s) look encrypted, starting with ${unreadable[0]}. Nothing was changed.`,
+    );
+  }
+
+  return unreadable;
+}
+
+export async function runBackfill(supabase: SupabaseClient) {
+  const unreadable = await findUnreadableValues(supabase);
+  const profilesUpdated = await backfillTable(supabase, PROFILES);
+  const transactionsUpdated = await backfillTable(supabase, TRANSACTIONS);
+
+  return { profilesUpdated, transactionsUpdated, unreadable };
+}
+
+function getNextStep(updated: number, unreadableCount: number): string {
+  if (updated > 0) {
+    return "Re-run this script again; Fase 3 requires a run that updates 0 rows.";
+  }
+  return unreadableCount > 0
+    ? "Not ready for Fase 3: sort out the skipped values above first."
+    : "Nothing left to backfill — safe to move to Fase 3.";
 }
 
 async function main() {
-  const supabase = getClient();
-  const { profilesUpdated, transactionsUpdated } = await runBackfill(supabase);
+  const { profilesUpdated, transactionsUpdated, unreadable } =
+    await runBackfill(getClient());
 
   console.log(`profiles updated: ${profilesUpdated}`);
   console.log(`transactions updated: ${transactionsUpdated}`);
+  if (unreadable.length > 0) {
+    console.warn(
+      [
+        `skipped, looks encrypted but does not decrypt: ${unreadable.length}`,
+        ...unreadable.map((value) => `  ${value}`),
+        "If the app shows normal text there, save that item again in the app to encrypt it. Otherwise it was written with another key.",
+      ].join("\n"),
+    );
+  }
   console.log(
-    profilesUpdated === 0 && transactionsUpdated === 0
-      ? "Nothing left to backfill — safe to move to Fase 3."
-      : "Re-run this script again; Fase 3 requires a run that updates 0 rows.",
+    getNextStep(profilesUpdated + transactionsUpdated, unreadable.length),
   );
 }
 

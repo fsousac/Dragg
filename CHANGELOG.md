@@ -8,18 +8,22 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Added
 
+- When a month ends with money left, Transactions shows it as an automatic saving on the last day of that month, so the month closes with a balance of zero. The amount follows any later change to the month's transactions, and the row disappears if nothing is left.
 - The invoice details in Transactions has the same advance payment form as Payments, instead of a link to it.
 - Invoice purchase lists show advance payments as green credits.
 - The balance and savings split in advanced options takes a typed amount on either side and computes the other.
 
 ### Changed
 
+- Total saved and Reports count a month's leftover in the month it came from as soon as that month ends, not in the next one.
 - A credit card invoice counts as paid once its due date passes, so the "Mark as paid" button is gone. Payments lists the month's invoice as paid next to the open one, and paid invoices are left out of the amount due.
 - The upcoming invoice row in Transactions no longer has its own advance payment button; open the invoice to use the advance form.
 - Payments lists invoices newest due date first, and invoice details list advance payments among the purchases by date, newest first, like Transactions.
 
 ### Fixed
 
+- A balance of zero no longer shows as a red "-$0.00" after rounding.
+- `scripts/backfill-encrypt-fields.ts` no longer stops at a long code in plain text, such as a boleto barcode. It checks the key before it writes anything, and lists the values it cannot read instead of stopping at them.
 - The month's closing balance rolls into Total saved with the same value shown on screen: paused subscriptions are left out, card purchases count in their invoice month, negative balances are covered from savings, and the total never drops below zero (#81).
 - Editing an expense paid from savings no longer lets it move to another month with savings that a later deficit already used, and a financed transaction rejects notes that the app would read as a paused subscription.
 - The Transactions and Reports cards that show the savings of one month are labelled Savings, not Total Saved, and the Reports trend has the right sign after a month that used up savings.

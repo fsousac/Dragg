@@ -23,6 +23,8 @@ export interface Transaction {
   // sibling isCreditCardInvoice transaction's total (preserveCreditCardInvoicePurchases),
   // so callers summing totals can avoid double-counting it.
   isCreditCardInvoicePurchase?: boolean;
+  // A closed month's leftover, derived on read: there is no row to edit.
+  isAutomaticSaving?: boolean;
   installmentGroupId?: string | null;
   installmentNumber?: number | null;
   installmentTotal?: number | null;

@@ -616,6 +616,9 @@ const messages = {
     "transaction.typeSaving": "Save",
     "transaction.date": "Date",
     "transaction.amount": "How much?",
+    "transaction.automaticSaving": "Month's leftover saved",
+    "transaction.automaticSavingDescription":
+      "What was left when the month ended went to your total saved. The amount follows any change you make to that month's transactions.",
     "transaction.category": "Category",
     "transaction.creditCardInvoice": "Credit card invoice",
     "transaction.creditCardInvoiceFor": "Invoice for",
@@ -1397,6 +1400,9 @@ const messages = {
     "transaction.typeSaving": "Poupar",
     "transaction.date": "Data",
     "transaction.amount": "Quanto?",
+    "transaction.automaticSaving": "Sobra do mês guardada",
+    "transaction.automaticSavingDescription":
+      "O que sobrou quando o mês acabou foi para o seu total economizado. O valor acompanha qualquer mudança que você fizer nas transações desse mês.",
     "transaction.category": "Categoria",
     "transaction.creditCardInvoice": "Fatura do cartão",
     "transaction.creditCardInvoiceFor": "Fatura do",

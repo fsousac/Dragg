@@ -61,7 +61,8 @@ const TOLERANCE = 1e-10;
 const CENT_TOLERANCE = 0.005;
 
 export function toCents(value: number) {
-  return Math.round(value * 100) / 100;
+  // Adding 0 turns -0, which would print as "-$0.00", into 0.
+  return Math.round(value * 100) / 100 + 0;
 }
 
 function isNonNegativeFinite(value: number | undefined): value is number {

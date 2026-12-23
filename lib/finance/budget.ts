@@ -87,6 +87,7 @@ export function sumBudgetUsageByGroup(
   transactions: Array<{
     amount: number;
     group: TransactionGroup;
+    isAutomaticSaving?: boolean;
     notes?: string | null;
     savingsFundedAmount?: number;
   }>,
@@ -95,6 +96,8 @@ export function sumBudgetUsageByGroup(
     (totals, transaction) => {
       if (
         transaction.group === "income" ||
+        // What a month had left was not spent from any budget.
+        transaction.isAutomaticSaving ||
         transaction.notes?.includes("paused")
       ) {
         return totals;

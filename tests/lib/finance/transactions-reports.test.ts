@@ -561,6 +561,162 @@ describe("listTransactions", () => {
   });
 });
 
+describe("automatic saving of a closed month's leftover", () => {
+  const TODAY = new Date("2026-08-15T12:00:00.000Z");
+  const july = [
+    row({ id: "inc", amount: 1000, date: "2026-07-05", kind: "income" }),
+    row({ id: "exp", amount: 600, date: "2026-07-10" }),
+    row({ id: "sav", amount: 206.81, date: "2026-07-12", kind: "saving" }),
+  ];
+
+  async function automaticSavings(
+    data: unknown[],
+    options: Parameters<typeof listTransactions>[0] = { month: "2026-07" },
+  ) {
+    vi.useFakeTimers();
+    vi.setSystemTime(TODAY);
+    setup([qb({ data, error: null }), qb({ data: [], error: null })]);
+    const result = await listTransactions(options);
+    return result
+      .filter((transaction) => transaction.isAutomaticSaving)
+      .map(({ amount, date }) => ({ amount, date }));
+  }
+
+  it("adds a saving on the last day with what is left", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(TODAY);
+    setup([qb({ data: july, error: null })]);
+
+    const [saving, ...rest] = await listTransactions({ month: "2026-07" });
+
+    expect(saving).toEqual({
+      amount: -193.19,
+      categoryId: null,
+      categoryKey: "data.category.savings",
+      date: "2026-07-31",
+      descriptionKey: "transaction.automaticSaving",
+      group: "savings",
+      icon: "📈",
+      id: "automatic-saving-2026-07",
+      isAutomaticSaving: true,
+      type: "saving",
+    });
+    expect(rest.map((transaction) => transaction.id)).toEqual([
+      "inc",
+      "exp",
+      "sav",
+    ]);
+  });
+
+  it("follows an expense added to the month later", async () => {
+    const forgotten = row({ id: "late", amount: 93.19, date: "2026-07-20" });
+
+    expect(await automaticSavings([...july, forgotten])).toEqual([
+      { amount: -100, date: "2026-07-31" },
+    ]);
+  });
+
+  it("adds nothing when the month closes at zero or below", async () => {
+    const rest = row({ id: "rest", amount: 193.19, date: "2026-07-20" });
+    const extra = row({ id: "extra", amount: 50, date: "2026-07-21" });
+
+    expect(await automaticSavings([...july, rest])).toEqual([]);
+    expect(await automaticSavings([...july, rest, extra])).toEqual([]);
+  });
+
+  it("waits for the month to end", async () => {
+    const august = [
+      row({ id: "aug", amount: 500, date: "2026-08-02", kind: "income" }),
+    ];
+
+    expect(await automaticSavings(august, { month: "2026-08" })).toEqual([]);
+
+    vi.setSystemTime(new Date("2026-09-01T00:00:00.000Z"));
+    setup([qb({ data: august, error: null })]);
+    const [saving] = await listTransactions({ month: "2026-08" });
+    expect(saving).toMatchObject({ amount: -500, date: "2026-08-31" });
+  });
+
+  it("counts card purchases in their invoice month, whichever way the list is filtered", async () => {
+    const onCard = {
+      payment_method_id: "pm-credit",
+      payment_methods: creditCard,
+    };
+    const data = [
+      ...july,
+      // The card closes on day 3: June 20 is on July's invoice, July 20 is not.
+      row({ id: "june-card", amount: 93.19, date: "2026-06-20", ...onCard }),
+      row({ id: "july-card", amount: 40, date: "2026-07-20", ...onCard }),
+    ];
+    const expected = [{ amount: -100, date: "2026-07-31" }];
+
+    expect(await automaticSavings(data)).toEqual(expected);
+    expect(
+      await automaticSavings(data, {
+        includeCreditCardInvoices: true,
+        includeFuture: true,
+        month: "2026-07",
+        preserveCreditCardInvoicePurchases: true,
+        useFinancialMonth: false,
+      }),
+    ).toEqual(expected);
+  });
+
+  it("loads the previous month's card purchases even when filtering by date", async () => {
+    const query = qb({ data: [], error: null });
+    const gte = vi.fn(() => query);
+    Object.assign(query, { gte });
+    setup([query]);
+
+    await listTransactions({ month: "2026-07", useFinancialMonth: false });
+
+    expect(gte).toHaveBeenCalledWith("date", "2026-06-01");
+  });
+
+  it("leaves paused subscriptions out and savings-funded parts in", async () => {
+    expect(
+      await automaticSavings([
+        ...july,
+        row({ id: "paused", amount: 40, notes: "subscription paused 4/12" }),
+        row({ id: "funded", amount: 50, savings_funded_amount: 50 }),
+      ]),
+    ).toEqual([{ amount: -193.19, date: "2026-07-31" }]);
+  });
+
+  it("adds one saving per closed month when previous months are listed", async () => {
+    const data = [
+      row({ id: "may", amount: 300, date: "2026-05-05", kind: "income" }),
+      row({ id: "june", amount: 80, date: "2026-06-05" }),
+      ...july,
+      row({ id: "aug", amount: 500, date: "2026-08-02", kind: "income" }),
+    ];
+
+    expect(
+      await automaticSavings(data, { includePrevious: true, month: "2026-08" }),
+    ).toEqual([
+      { amount: -300, date: "2026-05-31" },
+      { amount: -193.19, date: "2026-07-31" },
+    ]);
+  });
+
+  it("adds nothing without a month to close", async () => {
+    expect(await automaticSavings(july, {})).toEqual([]);
+  });
+
+  it("moves the leftover from the closed month's balance to its savings", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(TODAY);
+    setup([qb({ data: july, error: null })]);
+
+    expect(await getMonthlySummary("2026-07")).toEqual({
+      totalExpenses: 600,
+      totalIncome: 1000,
+      totalSavings: 400,
+      totalSavingsFunded: 0,
+    });
+  });
+});
+
 describe("getMonthlySummary", () => {
   it("returns zero totals for a month with no transactions", async () => {
     setup([qb({ data: [], error: null })]);
@@ -574,6 +730,9 @@ describe("getMonthlySummary", () => {
   });
 
   it("sums income, expense, and saving transactions for the month", async () => {
+    // July is still open, so nothing is saved automatically.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-15T12:00:00.000Z"));
     setup([
       qb({
         data: [
@@ -641,6 +800,85 @@ describe("getDashboardData", () => {
 
     const result = await getDashboardData("2026-07");
     expect(result.summaryData.totalIncome).toBe(0);
+  });
+
+  it("closes an ended month at exactly zero, without a floating-point residue", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-15T12:00:00.000Z"));
+    const supabase = makeTableSupabase({
+      categories: [{ data: [], error: null }],
+      payment_methods: [{ data: [], error: null }],
+      transactions: [
+        {
+          data: [
+            row({
+              id: "inc",
+              amount: 1000,
+              date: "2026-07-05",
+              kind: "income",
+            }),
+            row({ id: "exp", amount: 693.19, date: "2026-07-10" }),
+            row({
+              id: "sav",
+              amount: 206.81,
+              date: "2026-07-12",
+              kind: "saving",
+            }),
+          ],
+          error: null,
+        },
+      ],
+    });
+    supabase.rpc.mockResolvedValue({ data: 306.81, error: null });
+    vi.mocked(createClient).mockResolvedValue(supabase as never);
+
+    const { summaryData } = await getDashboardData("2026-07");
+
+    // 1000 - 693.19 - 306.81 is -5.7e-14, and -0 would still print as "-$0.00".
+    expect(summaryData.currentBalance).toBe(0);
+  });
+
+  it("keeps an ended month's leftover out of the budgets and the expense chart", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-15T12:00:00.000Z"));
+    const supabase = makeTableSupabase({
+      categories: [{ data: [], error: null }],
+      payment_methods: [{ data: [], error: null }],
+      transactions: [
+        {
+          data: [
+            row({
+              id: "inc",
+              amount: 1000,
+              date: "2026-07-05",
+              kind: "income",
+            }),
+            row({ id: "exp", amount: 693.19, date: "2026-07-10" }),
+            row({
+              id: "sav",
+              amount: 206.81,
+              date: "2026-07-12",
+              kind: "saving",
+            }),
+          ],
+          error: null,
+        },
+      ],
+    });
+    supabase.rpc.mockResolvedValue({ data: 306.81, error: null });
+    vi.mocked(createClient).mockResolvedValue(supabase as never);
+
+    const { budgetData, expensesByCategory } =
+      await getDashboardData("2026-07");
+
+    // Only the 206.81 saved by hand; the other 100 is what the month had left.
+    const used = [budgetData.needs, budgetData.wants, budgetData.savings];
+    for (const key of ["spent", "plannedSpent"] as const) {
+      expect(used.reduce((sum, group) => sum + group[key], 0)).toBeCloseTo(900);
+    }
+    expect(
+      expensesByCategory.reduce((sum, category) => sum + category.value, 0),
+    ).toBeCloseTo(900);
   });
 
   it("aggregates income, expenses, budgets, trends, and merges the latest transactions", async () => {
@@ -933,6 +1171,9 @@ describe("getDashboardData", () => {
 
 describe("getReportsData", () => {
   it("builds monthly reports (newest first) over the default 6-month period", async () => {
+    // July is still open; April closed with 250 left.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-15T12:00:00.000Z"));
     const dataset = [
       row({ id: "old", amount: 1000, kind: "income", date: "2025-12-15" }),
       row({ id: "feb", amount: 100, date: "2026-02-10" }),
@@ -998,7 +1239,16 @@ describe("getReportsData", () => {
     // month and old predates the whole window — both excluded.
     expect(result.transactions.map((t) => t.date)).not.toContain("2026-07-25");
     expect(result.transactions.map((t) => t.date)).not.toContain("2025-12-15");
-    expect(result.transactions).toHaveLength(6);
+    expect(result.transactions).toHaveLength(7);
+    expect(result.transactions).toContainEqual({
+      amount: 250,
+      category: "data.category.savings",
+      date: "2026-04-30",
+      description: "transaction.automaticSaving",
+      financialMonth: "2026-04",
+      paymentMethod: null,
+      type: "saving",
+    });
   });
 
   it("falls back to the current month and 6 months when no arguments are given", async () => {

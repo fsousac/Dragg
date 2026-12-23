@@ -83,6 +83,7 @@ import {
   type Transaction,
   type TransactionType,
 } from "@/lib/data";
+import { toCents } from "@/lib/finance/financing";
 import {
   isInstallmentTransaction,
   type InstallmentDeleteScope,
@@ -191,6 +192,13 @@ function normalizeSearchValue(value: string) {
 
 function isSubscriptionTransaction(transaction: Transaction) {
   return transaction.notes?.startsWith("subscription") ?? false;
+}
+
+// Computed on read: there is no stored row to edit or delete.
+function isDerivedTransaction(transaction: Transaction) {
+  return Boolean(
+    transaction.isCreditCardInvoice || transaction.isAutomaticSaving,
+  );
 }
 
 function getTransactionAmountColorClass(
@@ -1104,7 +1112,7 @@ function TransactionRow({
         formatCurrency={formatCurrency}
         onOpen={onOpen}
       />
-      {rowState.isCreditCardInvoice ? null : (
+      {isDerivedTransaction(transaction) ? null : (
         <TransactionRowMenu
           transaction={transaction}
           rowState={rowState}
@@ -1916,7 +1924,7 @@ function TransactionDetailsFooter({
   return (
     <DialogFooter className="gap-2 sm:justify-between">
       <div className="flex gap-2">
-        {selectedTransaction && !selectedTransaction.isCreditCardInvoice && (
+        {selectedTransaction && !isDerivedTransaction(selectedTransaction) && (
           <TransactionDetailsDeleteButton
             transaction={selectedTransaction}
             isPending={isPending}
@@ -1936,7 +1944,8 @@ function TransactionDetailsFooter({
           {t("common.cancel")}
         </Button>
       </div>
-      {selectedTransaction?.isCreditCardInvoice ? null : (
+      {selectedTransaction &&
+      isDerivedTransaction(selectedTransaction) ? null : (
         <Button
           type="button"
           disabled={isPending || !formData?.description.trim()}
@@ -1984,22 +1993,40 @@ type TransactionDetailsDialogProps = {
   ) => string;
 };
 
+function getTransactionDetailsHeading(
+  transaction: Transaction | null,
+  t: Translate,
+) {
+  if (transaction?.isCreditCardInvoice) {
+    return {
+      title: getInvoiceTransactionTitle(transaction, t),
+      description: t("transaction.invoiceDetailsDescription"),
+    };
+  }
+  if (transaction?.isAutomaticSaving) {
+    return {
+      title: t(transaction.descriptionKey),
+      description: t("transaction.automaticSavingDescription"),
+    };
+  }
+  return {
+    title: t("transaction.detailsTitle"),
+    description: t("transaction.detailsDescription"),
+  };
+}
+
 function TransactionDetailsDialogHeader({
   selectedTransaction,
   t,
 }: Pick<TransactionDetailsDialogProps, "selectedTransaction" | "t">) {
+  const { title, description } = getTransactionDetailsHeading(
+    selectedTransaction,
+    t,
+  );
   return (
     <DialogHeader>
-      <DialogTitle>
-        {selectedTransaction?.isCreditCardInvoice
-          ? getInvoiceTransactionTitle(selectedTransaction, t)
-          : t("transaction.detailsTitle")}
-      </DialogTitle>
-      <DialogDescription>
-        {selectedTransaction?.isCreditCardInvoice
-          ? t("transaction.invoiceDetailsDescription")
-          : t("transaction.detailsDescription")}
-      </DialogDescription>
+      <DialogTitle>{title}</DialogTitle>
+      <DialogDescription>{description}</DialogDescription>
     </DialogHeader>
   );
 }
@@ -3230,7 +3257,7 @@ function useEditFormLoader(
     const planId = transaction.financingGroupId ?? null;
     loadingPlanId.current = planId;
     setFormData(
-      transaction.isCreditCardInvoice || planId
+      isDerivedTransaction(transaction) || planId
         ? null
         : getInitialFormState(transaction, incomeCategoryId),
     );
@@ -3754,8 +3781,9 @@ function useTransactionsScreenBaseState({
     const expenses = monthlySummaryTotals.totalExpenses;
     const savings = monthlySummaryTotals.totalSavings;
     // Same as the dashboard: the savings-funded part is paid by the saved total.
-    const balance =
-      income - (expenses - monthlySummaryTotals.totalSavingsFunded) - savings;
+    const balance = toCents(
+      income - (expenses - monthlySummaryTotals.totalSavingsFunded) - savings,
+    );
     return { income, expenses, savings, balance };
   }, [monthlySummaryTotals]);
 
