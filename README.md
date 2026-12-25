@@ -1,168 +1,58 @@
-<h1 align="center">
-	<img width="180" src="public/dragg-logo-wordmark.svg" alt="Dragg" />
-</h1>
+# PocketIQ
 
-<h3 align="center">Dragg</h3>
+Track spending, plan upcoming payments, and see how much of this month’s income is going toward savings.
 
-<p align="center">
-	Open-source personal finance app built with Next.js and Supabase.
-</p>
+**Next.js 16 · React 19 · TypeScript · Supabase · PostgreSQL · Recharts**
 
-<p align="center">
-	<a href="https://github.com/fsousac/Dragg/actions/workflows/ci.yml">
-		<img src="https://github.com/fsousac/Dragg/actions/workflows/ci.yml/badge.svg" alt="CI" />
-	</a>
-	<a href="https://github.com/fsousac/Dragg/actions/workflows/codeql-analysis.yml">
-		<img src="https://github.com/fsousac/Dragg/actions/workflows/codeql-analysis.yml/badge.svg" alt="CodeQL" />
-	</a>
-	<a href="https://github.com/fsousac/Dragg/blob/main/LICENSE">
-		<img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License" />
-	</a>
-	<a href="https://github.com/fsousac/Dragg/blob/main/package.json">
-		<img src="https://img.shields.io/badge/next-16.2.6-black" alt="Next.js" />
-	</a>
-	<a href="https://github.com/fsousac/Dragg/blob/main/package.json">
-		<img src="https://img.shields.io/badge/react-19-149eca" alt="React" />
-	</a>
-</p>
+## A monthly review in PocketIQ
 
-Dragg is an open-source personal finance web app for tracking income, expenses, budgets, categories, payment methods, subscriptions, goals, reports, and monthly progress.
+1. Record income and purchases, including installments and subscriptions.
+2. Compare spending across needs, wants, and savings against the 50/30/20 budget.
+3. Check upcoming card payments, fund a savings goal, and review monthly trends.
 
-It is designed to be simple to self-host and inexpensive to operate, with Supabase handling authentication and data security through PostgreSQL + Row Level Security.
+## What changed in this edition
 
-### 🔥 Features
+PocketIQ is Samarth Singh’s adaptation of [Dragg](https://github.com/fsousac/Dragg) by Felipe de Sousa. The finance workflows above, authentication, database schema, and row-level security come from the original project.
 
-- Google OAuth and email/password authentication with Supabase Auth
-- User-owned finance data isolated via Supabase Row Level Security
-- Dashboard with monthly financial summary, planned expenses, and 50/30/20 split
-- Full transaction flow: create, list, update, and delete
-- Installment expenses and monthly subscription scheduling through transaction records
-- Categories organized by Needs, Wants, and Savings
-- Category emoji icons and monthly spending limits
-- Payment methods management with protected Pix and Cash defaults
-- Credit card due-day and closing-day support with planned invoice rows
-- Goals screen with create, edit, fund, and delete flows
-- Reports screen with monthly summaries, net worth progression, and export-friendly data
-- LGPD-oriented privacy request table in the database schema
-- Charts and progress indicators powered by Recharts
-- Responsive experience for desktop and mobile
+This edition introduces the PocketIQ identity across the landing page, dashboard, and social previews. It also makes the public URL configurable for self-hosting and updates the setup instructions for this repository.
 
-### 👉 Getting Started
+## Run locally
 
-Requirements:
+Use Node.js 24 and Corepack. The [package manifest](package.json) pins the pnpm version.
 
-- Node.js 24.x
-- pnpm 10.x through Corepack
-- Supabase project
-- Google OAuth provider configured in Supabase
-- Email provider enabled in Supabase Auth
-
-Clone and run locally:
-
-```bash
-git clone https://github.com/fsousac/Dragg.git
-cd Dragg
+```sh
+git clone https://github.com/sxmarthhh/PocketIQ.git
+cd PocketIQ
 corepack enable
 pnpm install
-cp .env.example .env.local
 ```
 
-Set your environment variables in `.env.local`:
+Copy `.env.example` to `.env.local`. In PowerShell, run `Copy-Item .env.example .env.local`.
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+1. Use a fresh Supabase project. Run the [SQL migrations](supabase/migrations) in filename order in the Supabase SQL Editor.
+2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the project settings.
+3. Generate a private key with the command below. Save its output as `FIELD_ENCRYPTION_KEY` in `.env.local`. Keep this key stable and private. Never commit the file.
+4. Enable email sign-in and configure Google OAuth if needed. Allow `http://localhost:3000/auth/callback` and `http://localhost:3000/auth/update-password` in Supabase Auth.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
-Apply migrations and start:
+Run `pnpm dev` and open [localhost:3000](http://localhost:3000).
 
-```bash
-supabase db push
-pnpm run dev
-```
+For deployment, set `SITE_URL` to the public HTTPS origin before building and update the Auth redirect URLs. On Vercel, the production domain is used when available.
 
-Open `http://localhost:3000`.
+## Development
 
-If you are not using Supabase CLI, apply SQL files from `supabase/migrations` in filename order through the Supabase SQL Editor.
+| Command | Purpose |
+| --- | --- |
+| `pnpm lint` | Check code quality |
+| `pnpm test` | Run the Vitest suite |
+| `pnpm build` | Create a production build |
+| `pnpm e2e` | Run [end-to-end tests](docs/e2e.md) |
 
-### 📖 Documentation
+[Architecture](docs/architecture.md) · [Authentication](docs/auth.md) · [Database](docs/database.md) · [Security notes](docs/security.md)
 
-- [Architecture](./docs/architecture.md)
-- [Authentication](./docs/auth.md)
-- [Database](./docs/database.md)
-- [Security Notes](./docs/security.md)
-- [End-to-End Tests](./docs/e2e.md)
-- [Contributing Guide](./CONTRIBUTING.md)
-- [Security Policy](./SECURITY.md)
-- [Code of Conduct](./CODE_OF_CONDUCT.md)
-- [Changelog](./CHANGELOG.md)
+## License
 
-### 📌 Compatibility
-
-Dragg currently targets:
-
-- Next.js 16
-- React 19
-- TypeScript 5
-- Node.js 24.x
-- pnpm 10.x
-- Supabase Postgres
-
-### 🔐 Security
-
-Security is a core part of the project architecture.
-
-- Keep RLS enabled for all user-owned tables
-- Scope reads and writes by authenticated user ID
-- Validate Server Action payloads at runtime (recommended with Zod)
-- Never expose service-role keys or OAuth secrets in client code
-- Keep migrations reproducible and free of production data
-- Keep LGPD/privacy workflow data scoped by authenticated user ownership
-
-For vulnerability reports, follow [SECURITY.md](./SECURITY.md).
-
-### 🧪 Scripts
-
-```bash
-pnpm run dev            # Start local development server
-pnpm run build          # Production build
-pnpm run start          # Start built app
-pnpm run lint           # Run ESLint
-pnpm run test           # Run tests once
-pnpm run test:watch     # Run tests in watch mode
-pnpm run test:coverage  # Run tests with coverage
-pnpm run e2e            # Run Playwright E2E tests (see docs/e2e.md)
-pnpm run e2e:ui         # Run Playwright E2E tests interactively
-```
-
-### 🚀 Deployment
-
-Dragg is ready to deploy on Vercel.
-
-1. Import repository into Vercel.
-2. Configure the same environment variables used locally.
-3. Add production auth callback URLs in Supabase:
-   - `https://your-domain.com/auth/callback`
-   - `https://your-domain.com/auth/update-password`
-4. Apply migrations to the production Supabase project.
-5. Deploy.
-
-The repository also includes GitHub Actions for CodeQL, quality checks, and production Vercel deployment after successful checks on `main`.
-
-### 🙋 Contributing
-
-Contributions are welcome.
-
-1. Fork the repository.
-2. Create a feature branch.
-3. Keep changes focused and include tests when possible.
-4. Add migrations for any schema change.
-5. Update docs when behavior changes.
-6. Run lint, test, and build.
-7. Open a pull request with a clear description.
-
-Issue and pull request templates are available under [`.github`](./.github).
-
-### 🔓 License
-
-Dragg is released under the [MIT License](./LICENSE).
+[MIT](LICENSE) · Original work copyright (c) 2026 Felipe de Sousa.

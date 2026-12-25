@@ -19,15 +19,9 @@ type Translate = (key: string) => string;
 function LandingHeader({ t }: { t: Translate }) {
   return (
     <header className="flex flex-col items-center gap-3 pt-12 pb-6 px-4">
-      <Image
-        src="/dragg-logo-wordmark.svg"
-        alt="Dragg"
-        width={140}
-        height={40}
-        priority
-      />
+      <div className="flex items-center gap-3"><Image src="/pocketiq-icon.svg" alt="" width={48} height={48} priority /><span className="text-3xl font-bold tracking-tight">Pocket<span className="text-primary">IQ</span></span></div>
       <p className="text-foreground/60 text-sm text-center">
-        {t("landing.description")}
+        Spend smarter. Live better.
       </p>
     </header>
   );
@@ -63,7 +57,7 @@ function LandingFooter({ t }: { t: Translate }) {
   return (
     <footer className="text-center py-8 px-4 text-foreground/40 text-xs">
       <a
-        href="https://github.com/fsousac/Dragg"
+        href="https://github.com/sxmarthhh/PocketIQ"
         target="_blank"
         rel="noopener noreferrer"
         className="underline hover:text-foreground/70 transition-colors"
@@ -85,7 +79,7 @@ export function LandingContent() {
       <LandingHeader t={t} />
 
       <div className="relative isolate flex min-h-0 items-center justify-center overflow-hidden px-4 py-10">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_20%_20%,rgba(34,197,94,0.18),transparent_28%),radial-gradient(circle_at_80%_18%,rgba(236,72,153,0.14),transparent_24%),radial-gradient(circle_at_50%_88%,rgba(249,115,22,0.12),transparent_28%)]" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_20%_20%,rgba(16,185,129,0.18),transparent_28%),radial-gradient(circle_at_80%_18%,rgba(16,185,129,0.06),transparent_24%),radial-gradient(circle_at_50%_88%,rgba(16,185,129,0.08),transparent_28%)]" />
         <div className="absolute inset-x-0 top-0 -z-10 h-px bg-linear-to-r from-transparent via-green-400/60 to-transparent" />
 
         <LoginCard />

@@ -323,7 +323,7 @@ const messages = {
       "Needs, wants, and savings — neatly organized.",
     "landing.feature.smartCategories.title": "Smart categories",
     "landing.featuresLabel": "Features",
-    "landing.heading": "Dragg – Personal Finance Dashboard",
+    "landing.heading": "PocketIQ – Spend smarter. Live better.",
     "landing.license": "MIT License",
     "landing.openSource": "Open source",
     "nav.budgets": "Budgets",
@@ -377,7 +377,7 @@ const messages = {
     "page.goals.description":
       "Set savings goals and follow progress toward your next milestone.",
     "page.more.description":
-      "Access the remaining Dragg tools from the mobile navigation.",
+      "Access the remaining PocketIQ tools from the mobile navigation.",
     "page.payments.description":
       "Track upcoming bills, recurring payments, and due dates.",
     "page.reports.description":
@@ -567,7 +567,7 @@ const messages = {
     "screen.settings.regional": "Regional Settings",
     "screen.settings.regionalDescription":
       "Configure currency and locale preferences",
-    "screen.settings.appearanceDescription": "Customize how Dragg looks",
+    "screen.settings.appearanceDescription": "Customize how PocketIQ looks",
     "screen.settings.themeDescription": "Switch between light and dark mode",
     "screen.settings.theme": "Theme",
     "screen.settings.title": "Settings",
@@ -1071,7 +1071,7 @@ const messages = {
       "Necessidades, desejos e poupança — organizados.",
     "landing.feature.smartCategories.title": "Categorias inteligentes",
     "landing.featuresLabel": "Funcionalidades",
-    "landing.heading": "Dragg – Painel de Finanças Pessoais",
+    "landing.heading": "PocketIQ – Painel de Finanças Pessoais",
     "landing.license": "Licença MIT",
     "landing.openSource": "Open source",
     "nav.budgets": "Orçamentos",
@@ -1125,7 +1125,7 @@ const messages = {
     "page.goals.description":
       "Defina metas de economia e acompanhe o progresso.",
     "page.more.description":
-      "Acesse as demais ferramentas do Dragg pela navegação mobile.",
+      "Acesse as demais ferramentas do PocketIQ pela navegação mobile.",
     "page.payments.description":
       "Acompanhe contas futuras, pagamentos recorrentes e vencimentos.",
     "page.reports.description":
@@ -1327,7 +1327,7 @@ const messages = {
     "screen.settings.regional": "Configurações regionais",
     "screen.settings.regionalDescription":
       "Configure moeda e preferências de localidade",
-    "screen.settings.appearanceDescription": "Personalize a aparência do Dragg",
+    "screen.settings.appearanceDescription": "Personalize a aparência do PocketIQ",
     "screen.settings.themeDescription": "Alterne entre modo claro e escuro",
     "screen.settings.theme": "Tema",
     "screen.settings.title": "Configurações",

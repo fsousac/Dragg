@@ -31,7 +31,7 @@ function Wordmark() {
         lineHeight: 1,
       }}
     >
-      Dragg
+      PocketIQ
     </span>
   );
 }
@@ -65,7 +65,7 @@ function PillBadge() {
         color: "rgba(255, 255, 255, 0.6)",
       }}
     >
-      dragg-finance.vercel.app
+      github.com/sxmarthhh/PocketIQ
     </div>
   );
 }

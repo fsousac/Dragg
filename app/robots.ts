@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
@@ -18,6 +19,6 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: "https://dragg-finance.vercel.app/sitemap.xml",
+    sitemap: siteUrl ? `${siteUrl}/sitemap.xml` : undefined,
   };
 }

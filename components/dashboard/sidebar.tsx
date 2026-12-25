@@ -97,7 +97,7 @@ function SidebarLogo() {
     <div className="flex items-center gap-3 px-6 py-6">
       <div className="flex items-center justify-center w-10 h-10 rounded-xl border border-border bg-card">
         <Image
-          src="/dragg-icon.svg"
+          src="/pocketiq-icon.svg"
           alt=""
           width={28}
           height={28}
@@ -107,7 +107,7 @@ function SidebarLogo() {
           aria-hidden="true"
         />
       </div>
-      <span className="text-xl font-bold text-foreground">Dragg</span>
+      <span className="text-xl font-bold text-foreground">PocketIQ</span>
     </div>
   );
 }
@@ -158,7 +158,7 @@ function SidebarNav({
                 className={cn(
                   "relative z-10 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-150",
                   isActive
-                    ? "text-card"
+                    ? "text-primary-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >

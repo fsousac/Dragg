@@ -38,10 +38,10 @@ const DESCRIPTION =
   "Free and open-source personal finance app. Track income, expenses, budgets, goals, and reports. Self-hostable. Built with Next.js + Supabase.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://dragg-finance.vercel.app"),
+  metadataBase: new URL("http://localhost:3000"),
   title: {
-    default: "Dragg – Personal Finance Dashboard | Open Source",
-    template: "%s | Dragg",
+    default: "PocketIQ – Spend smarter. Live better.",
+    template: "%s | PocketIQ",
   },
   description: DESCRIPTION,
   keywords: [
@@ -55,35 +55,35 @@ export const metadata: Metadata = {
     "nextjs finance app",
   ],
   alternates: {
-    canonical: "https://dragg-finance.vercel.app",
+    canonical: "http://localhost:3000",
   },
   openGraph: {
     type: "website",
-    url: "https://dragg-finance.vercel.app",
-    siteName: "Dragg",
-    title: "Dragg – Open Source Personal Finance Dashboard",
+    url: "http://localhost:3000",
+    siteName: "PocketIQ",
+    title: "PocketIQ – Spend smarter. Live better.",
     description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Dragg – Open Source Personal Finance Dashboard",
+    title: "PocketIQ – Spend smarter. Live better.",
     description: DESCRIPTION,
   },
   icons: {
     icon: [
       {
-        url: "/dragg-icon.svg",
+        url: "/pocketiq-icon.svg",
         type: "image/svg+xml",
       },
     ],
-    apple: "/dragg-icon-app.png",
+    apple: "/pocketiq-icon.svg",
   },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FFF9F1" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B0D0E" },
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -96,8 +96,8 @@ const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("dragg-the
 const STRUCTURED_DATA = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  name: "Dragg",
-  alternateName: "Dragg Finance",
+  name: "PocketIQ",
+  alternateName: "PocketIQ Finance",
   applicationCategory: "FinanceApplication",
   operatingSystem: "Web",
   description:
@@ -106,10 +106,10 @@ const STRUCTURED_DATA = {
   offers: {
     "@type": "Offer",
     price: "0",
-    priceCurrency: "BRL",
+    priceCurrency: "INR",
   },
-  url: "https://dragg-finance.vercel.app",
-  sameAs: ["https://github.com/fsousac/Dragg"],
+  url: "http://localhost:3000",
+  sameAs: ["https://github.com/sxmarthhh/PocketIQ"],
 };
 
 export default function RootLayout({

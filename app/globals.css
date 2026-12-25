@@ -501,3 +501,17 @@
     transition: none !important;
   }
 }
+
+/* PocketIQ theme V1 */
+:root {
+ --background: #f8fafc; --foreground: #18181b; --card: #ffffff; --surface: #ffffff; --surface-elevated: #ffffff;
+ --primary: #047857; --primary-foreground: #ffffff; --ring: #059669; --secondary: #f1f5f9; --muted: #f1f5f9; --accent: #e2e8f0; --accent-foreground: #18181b;
+ --border: #e2e8f0; --input: #e2e8f0; --border-strong: #cbd5e1; --sidebar-primary: #047857; --sidebar-ring: #059669; --sidebar-accent: #f1f5f9; --sidebar-border: #e2e8f0;
+ --primary-dark: #065f46; --primary-light: rgba(16,185,129,.12); --primary-glow: rgba(16,185,129,.2); --chart-1: #059669;
+}
+.dark {
+ --background: #09090b; --foreground: #f8fafc; --card: #18181b; --surface: #18181b; --surface-elevated: #202024; --popover: #202024;
+ --primary: #10b981; --primary-foreground: #052e24; --ring: #34d399; --secondary: #27272a; --muted: #27272a; --accent: #27272a; --accent-foreground: #f8fafc;
+ --border: #303036; --input: #303036; --border-strong: #3f3f46; --sidebar: #18181b; --sidebar-primary: #10b981; --sidebar-ring: #34d399; --sidebar-accent: #27272a; --sidebar-border: #303036;
+ --primary-dark: #059669; --primary-light: rgba(16,185,129,.15); --primary-glow: rgba(16,185,129,.25); --chart-1: #10b981;
+}
